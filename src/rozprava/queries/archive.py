@@ -181,7 +181,7 @@ def sittings(session: Session, term: common.TermInfo) -> list[dict]:
                 func.count().filter(models.SourcePage.status == "imported"),
                 func.count(),
             )
-            .where(models.SourcePage.term_id == term.id)
+            .where(models.SourcePage.term_id == term.id) 
             .group_by(models.SourcePage.sitting_number, models.SourcePage.day_number)
         )
     }
