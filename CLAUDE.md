@@ -48,6 +48,9 @@ Why this stack: see [[stack-decision]] in `docs/`.
   Neon URL in the private `.env.production`; `uv run python scripts/cloudflare_secrets.py`;
   `cd deploy/cloudflare && npx wrangler deploy` (needs Docker: `colima start`). A cron
   starts the daily `ingest update` container at 04:30 UTC.
+- Export: `uv run python scripts/export_transcripts.py [--source production|local] [--output FILE]`
+  writes every current speech as JSON Lines (id, date, session, agenda_item, speaker,
+  party, role, text, url) to `~/Downloads/rozprava-prepisy-<first>_<last>.jsonl`.
 - Word forms: `uv run python scripts/fetch_morphology.py` once installs the MorphoDiTa
   Czech model in `~/.local/share/rozprava/models`; import commands then tag new
   speeches, `ingest forms [--rebuild]` tags the rest. See [[czech-word-forms]].
