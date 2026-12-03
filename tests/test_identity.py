@@ -20,10 +20,20 @@ def test_oklch_of_known_colours():
     assert hex_to_oklch("#111111")[1] < 0.001
 
 
-def test_unverified_parties_all_get_the_same_pending_swatch():
+def test_registered_party_swatches_have_an_official_source():
     result = swatches()
     assert result[INDEPENDENT].kind == "independent"
-    assert {s.kind for abbr, s in result.items() if abbr != INDEPENDENT} == {"pending"}
+    for abbr, party in PARTIES.items():
+        if abbr != INDEPENDENT:
+            assert party.official_hex and re.fullmatch(r"#[\da-fA-F]{6}", party.official_hex)
+            assert party.source and party.source.startswith("https://")
+            assert result[abbr].kind in {"colour", "achromatic"}
+
+
+def test_unverified_parties_all_get_the_same_pending_swatch():
+    result = swatches({abbr: Party(abbr, abbr) for abbr in ("A", "B")})
+    assert result["A"] == result["B"]
+    assert result["A"].kind == "pending"
 
 
 def test_normalisation_and_hue_collisions():

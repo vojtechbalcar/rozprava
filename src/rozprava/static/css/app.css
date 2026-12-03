@@ -175,6 +175,7 @@ button.chip:hover { background: var(--paper-2); }
 /* ---------- party identity (§3.4) ---------- */
 .swatch { display: inline-block; flex: none; width: 8px; height: 8px; margin-right: 6px; vertical-align: 0; }
 .swatch--colour, .swatch--achromatic { background: var(--swatch); }
+.swatch--achromatic { border: 1px solid var(--ink-3); }
 .swatch--hatched { background: repeating-linear-gradient(45deg, var(--swatch) 0 2px, var(--paper) 2px 4px); }
 .swatch--pending { background: var(--ink-4); }
 .swatch--independent { border: 1px solid var(--ink-3); }
@@ -443,7 +444,24 @@ button.chip:hover { background: var(--paper-2); }
 
 /* ---------- MP directory (§11.5) ---------- */
 .directory__filters { display: flex; flex-direction: column; gap: 16px; }
-.directory__filters .chips { margin-top: 0; }
+.directory__filters .chips { min-width: 0; margin: 0; padding: 0; border: 0; }
+.directory__filters label.chip { min-height: 36px; cursor: pointer; }
+.directory__filters label.chip:hover,
+.directory__filters label.chip:has(input:checked) { background: var(--paper-2); }
+.directory__filters .chip input[type="checkbox"] {
+  appearance: none; display: grid; place-items: center; flex: none;
+  width: 16px; height: 16px; margin: 0; padding: 0; border: 1px solid var(--ink-3);
+  background: var(--paper); cursor: inherit;
+}
+.directory__filters .chip input[type="checkbox"]:checked { border-color: var(--ink); background: var(--ink); }
+.directory__filters .chip input[type="checkbox"]:checked::before {
+  content: ""; width: 5px; height: 9px; border: solid var(--paper); border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+@media (forced-colors: active) {
+  .directory__filters .chip input[type="checkbox"] { appearance: auto; }
+  .directory__filters .chip input[type="checkbox"]:checked::before { content: none; }
+}
 .directory__row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
 .select, .field { position: relative; display: inline-flex; align-items: center; height: 40px; border: 1px solid var(--ink); background: var(--paper); }
 .select select { height: 100%; padding: 0 36px 0 12px; border: 0; background: none; appearance: none; font: var(--t-ui); color: var(--ink); }
@@ -817,8 +835,10 @@ button.chip:hover { background: var(--paper-2); }
 .coverage { margin-block: 20px; }
 .coverage summary { cursor: pointer; }
 .coverage ul { padding-inline-start: 20px; }
-.term-selector, .pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-block: 24px; }
-.directory__filters fieldset { border: 0; padding: 0; margin: 0; }
-.directory__filters .chip input { accent-color: var(--ink); }
+.term-selector, .pagination { display: flex; flex-wrap: wrap; gap: 16px; margin-block: 24px; }
+.pagination { align-items: center; }
+.term-selector { align-items: flex-end; }
+.term-selector__field { display: grid; gap: 4px; min-width: 0; max-width: 100%; }
+.term-selector .select select { width: 100%; min-width: 0; text-overflow: ellipsis; }
 .ac--unknown { fill: none; stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 1.5 1.5; }
 .activity__head .segmented { flex-wrap: wrap; max-width: 100%; }

@@ -93,7 +93,7 @@ Dark mode follows `prefers-color-scheme`, with a manual toggle stored in a cooki
 Parties are identified by **abbreviation text + a small swatch**, never by colored backgrounds or colored text.
 
 - Swatch: **8×8 px square**, inline before the party abbreviation, `margin-right: 6px`.
-- Colors live in `lib/parties.ts`, sourced from each party's official brand manual (**TODO: verify each hex against official sources before launch**; do not guess).
+- Colors and source links live in `src/rozprava/parties.py`. Use official brand manuals or party-published logo artwork.
 - **Normalization (mandatory):** convert each official color to OKLCH, then force **L = 0.62, C = 0.12** and keep only the hue. Every party then has the same visual weight; no party "shouts" louder.
 - Achromatic parties (e.g. black branding): use `oklch(0.35 0 0)` solid.
 - **Hue collision rule:** if two parties' hues are within 20°, the later one (alphabetical by abbreviation) gets a **diagonal-hatched swatch** (45°, 2px stripes, same color + `--paper`).
@@ -802,9 +802,9 @@ as a local development review route.
   explicitly labeled in methodology. Production should switch to the word-count
   definition in §7.11 when full ingestion is available. `Nejčastější bod` is shown
   until the topic taxonomy is defined.
-- **Identity colours:** all party swatches remain neutral until official colour
-  sources have been verified; normalization and collision hatching are implemented
-  and demonstrated on non-party sample colours in `/_design/`.
+- **Identity colours:** the two terms use the verified club swatches in
+  `src/rozprava/parties.py`. The neutral fallback covers clubs without a verified
+  source.
 - **Static sampling:** the home quote is sampled from the latest cached day's
   eligible speeches when the fixture is rebuilt, with an hourly seed. The preview
   labels it as a saved sample; hourly live rotation needs the production job.

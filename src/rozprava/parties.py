@@ -5,9 +5,8 @@ are normalised in OKLCH to L = 0.62, C = 0.12, keeping only the hue, so no party
 looks louder than another. Parties whose hues fall within 20° of an earlier one
 (alphabetically by abbreviation) get a hatched swatch.
 
-Colours must come from each party's official brand manual. Until a colour is
-verified it stays None, and every party is drawn with the same neutral "pending"
-swatch: showing colours for some parties and not others would not be neutral.
+Colours come from the parties' brand manuals or their published logo artwork.
+Clubs without a verified source use the same neutral "pending" swatch.
 """
 
 import math
@@ -23,24 +22,36 @@ ACHROMATIC_CHROMA = 0.03  # below this an official colour counts as black/grey b
 class Party:
     abbr: str  # "ODS", as psp.cz names the club
     label: str  # the pill text: mono, uppercase
-    official_hex: str | None = None  # from the brand manual; None until verified
+    official_hex: str | None = None  # None until verified against official artwork
     source: str | None = None  # where official_hex was verified
 
 
 INDEPENDENT = "Nezařazení"
 
-# Clubs of the 10th term (2025–). Fill official_hex only from brand manuals.
+# Clubs of the 9th and 10th terms. RGB values and their primary sources.
 PARTIES: dict[str, Party] = {
     p.abbr: p
     for p in (
-        Party("ANO", "ANO"),
-        Party("KDU-ČSL", "KDU-ČSL"),
-        Party("Motoristé", "MOTORISTÉ"),
-        Party("ODS", "ODS"),
-        Party("Piráti", "PIRÁTI"),
-        Party("SPD", "SPD"),
-        Party("STAN", "STAN"),
-        Party("TOP 09", "TOP 09"),
+        Party("ANO", "ANO", "#282661", "https://www.anobudelip.cz/cs/ke-stazeni"),
+        Party("KDU-ČSL", "KDU-ČSL", "#FFFA4B", "https://novi-lidovci.visualbook.pro/barvy"),
+        Party(
+            "Motoristé",
+            "MOTORISTÉ",
+            "#E30058",
+            "https://motoristesobe.cz/wp-content/uploads/Motoriste-logo-svetle.png",
+        ),
+        Party(
+            "ODS", "ODS", "#004494", "https://www.ods.cz/docs/o-nas/ods-logomanual-web.pdf#page=6"
+        ),
+        Party(
+            "Piráti",
+            "PIRÁTI",
+            "#000000",
+            "https://wiki.pirati.cz/_media/cf/graficky_manual_uziti_logotypu.pdf#page=6",
+        ),
+        Party("SPD", "SPD", "#0E76BB", "https://new.spd.cz/volby2025/ke-stazeni/"),
+        Party("STAN", "STAN", "#FFED00", "https://www.starostove.cz/ke-stazeni"),
+        Party("TOP 09", "TOP 09", "#FF0053", "https://www.top09.cz/o-nas/logo-a-graficky-manual/"),
         Party(INDEPENDENT, "NEZ."),
     )
 }

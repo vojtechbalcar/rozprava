@@ -140,7 +140,15 @@
 
 {% macro term_selector(terms, selected, action) -%}
 <form class="term-selector" action="{{ action }}" method="get">
-  <label class="select">Volební období <select name="obdobi">{% for t in terms %}<option value="{{ t.value }}"{% if selected and t.value == selected.number|string %} selected{% endif %}>{{ t.label }}</option>{% endfor %}</select></label>
+  <label class="term-selector__field">
+    <span class="label">Volební období</span>
+    <span class="select">
+      <select name="obdobi">
+        {% for t in terms %}<option value="{{ t.value }}"{% if selected and t.value == selected.number|string %} selected{% endif %}>{{ t.label }}</option>{% endfor %}
+      </select>
+      {{ icon('chevron', 14) }}
+    </span>
+  </label>
   <button class="btn btn--secondary" type="submit">Zobrazit</button>
 </form>
 {%- endmacro %}
