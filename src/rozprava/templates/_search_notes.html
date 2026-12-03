@@ -1,0 +1,24 @@
+{% if search.expansions or search.dropped or search.partial or search.related %}
+{% import "_macros.html" as ui %}
+{% set notes = [] %}
+{% if search.expansions %}{% set notes = notes + ['Hledáme i jiné tvary slov'] %}{% endif %}
+{% if search.partial %}
+  {% set complete = search.strict_total|count('projev', 'projevy', 'projevů') %}
+  {% set verb = 'obsahují' if 2 <= search.strict_total <= 4 else 'obsahuje' %}
+  {% set notes = notes + [complete ~ ' ' ~ verb ~ ' všechna slova'] %}
+{% endif %}
+{% if search.related %}{% set notes = notes + ['+' ~ (search.related|cz_number) ~ ' podle významu'] %}{% endif %}
+{% if not notes %}{% set notes = ['Běžná slova vynechána'] %}{% endif %}
+<details class="search-notes meta">
+  <summary>
+    <span class="search-notes__line">{{ notes|join(' · ')|nbsp }}</span>
+    <span class="search-notes__toggle">Podrobnosti {{ ui.icon('chevron', 14) }}</span>
+  </summary>
+  <div class="search-notes__body">
+    {% if search.expansions %}<p data-word-forms>Hledáme i&nbsp;další tvary: {% for e in search.expansions %}{{ e.word }} ({{ e.forms|join(', ') }}{% if e.more %} a&nbsp;další{% endif %}){% if not loop.last %}, {% endif %}{% endfor %}. Přesný tvar zadejte v&nbsp;uvozovkách.</p>{% endif %}
+    {% if search.dropped %}<p data-filler>Běžná slova jsme vynechali: {{ search.dropped|join(', ') }}.</p>{% endif %}
+    {% if search.partial %}<p data-partial>{{ search.partial|nbsp }}</p>{% endif %}
+    {% if search.related %}<p data-related>Podle podobného významu jsme přidali {{ search.related|count('projev', 'projevy', 'projevů') }} bez hledaných slov.</p>{% endif %}
+  </div>
+</details>
+{% endif %}

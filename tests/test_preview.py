@@ -85,6 +85,37 @@ def test_preview_quotes_are_verbatim(tmp_path):
     assert quotes_in(pages["transcript"]) == paragraphs
 
 
+def test_search_notes_are_collapsed_and_show_only_applicable_counts():
+    from bs4 import BeautifulSoup
+
+    from rozprava.templating import make_env
+
+    env = make_env(link=lambda name, **kw: "#", static=lambda path: path)
+    template = env.get_template("_search_notes.html")
+    search = {"expansions": [], "dropped": [], "partial": None, "related": 0}
+    assert not template.render(search=search).strip()
+
+    search.update(
+        expansions=[{"word": "zákona", "forms": ["zákon"], "more": True}],
+        dropped=["ve"],
+        partial="Projevy se všemi slovy jsou první.",
+        strict_total=13,
+        related=79,
+    )
+    page = BeautifulSoup(template.render(search=search), "html.parser")
+    details = page.select_one("details")
+    assert details is not None and not details.has_attr("open")
+    summary = details.select_one("summary")
+    assert summary is not None
+    title = summary.get_text(" ", strip=True).replace("\xa0", " ")
+    assert "Hledáme i jiné tvary slov" in title
+    assert "13 projevů obsahuje všechna slova" in title
+    assert "+79 podle významu" in title
+    assert "Podrobnosti" in title
+    for data in ("word-forms", "filler", "partial", "related"):
+        assert details.select_one(f"p[data-{data}]") is not None
+
+
 def test_quote_card_marks_cuts_inside_sentences_only():
     from rozprava.templating import make_env
 

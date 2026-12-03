@@ -264,6 +264,17 @@ button.chip:hover { background: var(--paper-2); }
 .filters-toggle { display: none; margin-top: 12px; }
 .count-line { margin-top: 32px; color: var(--ink-2); }
 .count-line strong { color: var(--ink); font-weight: 600; }
+.search-notes { margin-top: 4px; }
+.search-notes summary {
+  display: flex; align-items: center; gap: 8px; min-height: 32px;
+  list-style: none; cursor: pointer;
+}
+.search-notes summary::-webkit-details-marker { display: none; }
+.search-notes__line { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-notes__toggle { display: inline-flex; flex: none; align-items: center; gap: 4px; color: var(--ink-2); }
+.search-notes summary:hover .search-notes__toggle { text-decoration: underline; }
+.search-notes[open] .search-notes__toggle .icon { transform: rotate(180deg); }
+.search-notes__body { display: grid; gap: 6px; padding-block: 4px 12px; }
 
 .summary { margin: 20px 0 32px; padding: 24px 32px; background: var(--paper-2); border-left: 4px solid var(--ink); }
 .summary__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }

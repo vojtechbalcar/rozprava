@@ -499,12 +499,8 @@ def search_page(request: Request, db: DB) -> Response:
         ],
         "dropped": result.dropped,
         "partial": partial_note(result),
-        "related": (
-            f"Podle podobného významu jsme přidali "
-            f"{count(result.related, 'projev', 'projevy', 'projevů')} bez hledaných slov."
-            if result.related
-            else None
-        ),
+        "strict_total": result.strict_total,
+        "related": result.related,
         "meaning_unavailable": unavailable,
         "summary_url": summary_url(filters, result),
         "coverage_note": (
