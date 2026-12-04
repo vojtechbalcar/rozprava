@@ -4,6 +4,7 @@ Pages come from the captured fixtures through a fake source; nothing is fetched.
 """
 
 import datetime as dt
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -11,7 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from rozprava import models
-from rozprava.ingest import metadata, store
+from rozprava.ingest import metadata, reclassify, store
 from rozprava.ingest.fetch import TransientError
 from rozprava.ingest.parser import UNANCHORED_BASE, parse_page
 from rozprava.ingest.runner import ImportLocked, Runner, coverage, import_lock
@@ -138,6 +139,93 @@ def test_backfill_imports_pages_and_attributes_speeches(runner: Runner, sessions
         )
         assert hit == richterova.id
         assert coverage(db)[1]["imported"] == 6
+
+
+def test_import_counts_unknown_status_and_keeps_current_revision(runner, source, sessions, caplog):
+    runner.backfill(terms=[10])
+    url = fixture_url("2025ps-s034644")
+    source.pages[url] = FIXTURE_PAGES[url].replace(
+        "Neprošlo jazykovou korekturou, neautorizováno!".encode("cp1250"),
+        b"Unexpected &shy;notice",
+    )
+    with sessions() as db:
+        before = db.get_one(models.SourcePage, 33716).current_revision_id
+
+    counts = runner.refresh(terms=[10])
+
+    assert counts["failed"] == counts["unknown_status"] == 1
+    assert r"Unexpected \xadnotice" in caplog.text
+    assert url in caplog.text
+    with sessions() as db:
+        page = db.get_one(models.SourcePage, 33716)
+        assert page.current_revision_id == before and page.status == "imported"
+
+
+def test_status_backfill_previews_and_reassembles_without_fetching(corpus, sessions):
+    runner, source = corpus
+    url = fixture_url("2025ps-s034644")
+    with sessions.begin() as db:
+        page = db.get_one(models.SourcePage, 33716)
+        legacy = replace(
+            parse_page(FIXTURE_PAGES[url]),
+            status_line="Autorizováno, neprošlo jazykovou korekturou!",
+        )
+        old_page = store.store_page(db, page, source.get(url), legacy).id
+    runner.assemble_pending([10])
+    with sessions.begin() as db:
+        _, chair = current(db, 174, 34, 644, 1)
+        chair.forms, chair.forms_model = "'test':1", "fixture"
+        old_speech = chair.id
+        _, speaker = current(db, 174, 34, 644, 2)
+        db.add(
+            models.SpeechChunk(
+                revision_id=speaker.id,
+                position=0,
+                first_paragraph=0,
+                last_paragraph=0,
+                digest="a" * 64,
+                model="fixture",
+                embedding=[0.1] * 1024,
+            )
+        )
+        db.flush()
+        before = table_counts(db)
+    source.requests.clear()
+
+    with sessions.begin() as db:
+        preview = reclassify.backfill(db, dry_run=True)
+        assert preview.page_revisions_changed == 1
+        assert preview.pages_after["final"] == preview.pages_before["final"] + 1
+        assert preview.speeches_after["final"] > preview.speeches_before["final"]
+        assert db.get_one(models.SourcePage, 33716).current_revision_id == old_page
+        assert table_counts(db) == before
+
+    with sessions.begin() as db:
+        assert reclassify.backfill(db) == preview
+        page = db.get_one(models.SourcePage, 33716)
+        new_page = db.get_one(models.PageRevision, page.current_revision_id)
+        assert new_page.id != old_page
+        assert new_page.stage == "final" and new_page.status_line == legacy.status_line
+        assert page.assembled_revision_id == new_page.id
+        assert db.get_one(models.PageRevision, old_page).stage == "draft"
+        _, chair = current(db, 174, 34, 644, 1)
+        assert chair.id != old_speech and chair.stage == "final"
+        assert (chair.forms, chair.forms_model) == ("'test':1", "fixture")
+        _, speaker = current(db, 174, 34, 644, 2)
+        chunk = db.scalar(
+            select(models.SpeechChunk).where(models.SpeechChunk.revision_id == speaker.id)
+        )
+        assert chunk is not None and (chunk.model, chunk.digest) == ("fixture", "a" * 64)
+        _, spanning = current(db, 174, 34, 642, 2)
+        assert spanning.stage == "draft"
+        after = table_counts(db)
+    with sessions.begin() as db:
+        repeat = reclassify.backfill(db)
+        assert repeat.page_revisions_changed == repeat.sittings == 0
+        assert repeat.pages_before == repeat.pages_after == preview.pages_after
+        assert repeat.speeches_before == repeat.speeches_after == preview.speeches_after
+        assert table_counts(db) == after
+    assert source.requests == []
 
 
 def test_stale_speech_index_does_not_override_the_page(runner: Runner, sessions):

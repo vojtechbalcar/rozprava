@@ -11,8 +11,10 @@ from rozprava.ingest.parser import (
     ParsedPage,
     ParseError,
     Segment,
+    UnknownStatusLine,
     assemble,
     parse_page,
+    stage_of,
     word_count,
 )
 
@@ -70,6 +72,29 @@ def test_page_end_mark_is_not_part_of_the_speech():
 def test_publication_status(name: str, stage: str, status: str | None):
     parsed = page(name)
     assert (parsed.stage, parsed.status_line) == (stage, status)
+
+
+@pytest.mark.parametrize(
+    ("status_line", "expected"),
+    [
+        ("Neprošlo jazykovou korekturou, neautorizováno!", "draft"),
+        ("Neautorizováno!", "edited"),
+        ("Autorizováno, neprošlo jazykovou korekturou!", "final"),
+        ("autorizováno, neprošlo jazykovou korekturou", "final"),
+        ("Ne\u2060autorizováno!", "edited"),
+        ("Neautorizo\u00adváno!", "edited"),
+        ("\tNeprošlo\xa0  jazykovou korekturou,\n neautorizováno!  ", "draft"),
+        ("  Autorizova\u0301no,\xa0 neprošlo jazykovou korekturou!\t", "final"),
+        (None, "final"),
+    ],
+)
+def test_stage_of_normalizes_recognized_status_lines(status_line, expected):
+    assert stage_of(status_line) == expected
+
+
+def test_stage_of_rejects_unknown_status_lines():
+    with pytest.raises(UnknownStatusLine, match=r"Unexpected\\u2060 notice "):
+        stage_of("Unexpected\u2060 notice ")
 
 
 def test_non_psp_speaker_links_are_kept_but_give_no_person_id():

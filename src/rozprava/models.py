@@ -303,7 +303,7 @@ class PageRevision(Base):
     raw_sha256: Mapped[str] = mapped_column(String(64))  # the cached original bytes
     content_sha256: Mapped[str] = mapped_column(String(64))  # the parsed content
     stage: Mapped[str] = mapped_column(String(8))
-    status_line: Mapped[str | None] = mapped_column(Text)  # None once final
+    status_line: Mapped[str | None] = mapped_column(Text)  # None when no notice was present
     time_label: Mapped[str | None] = mapped_column(Text)  # "(12.50 hodin)"
     continues: Mapped[str | None] = mapped_column(Text)  # name in "(pokračuje …)"
     parser_version: Mapped[int] = mapped_column(SmallInteger)

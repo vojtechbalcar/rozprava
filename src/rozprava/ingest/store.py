@@ -48,19 +48,48 @@ def store_page(
     session: Session, page: models.SourcePage, fetched: Fetched, parsed: ParsedPage
 ) -> models.PageRevision:
     """Record a successfully parsed page and make it current (on commit)."""
+    revision = store_page_revision(
+        session,
+        page.id,
+        parsed,
+        url=fetched.url,
+        fetched_at=dt.datetime.fromisoformat(fetched.retrieved_at),
+        raw_sha256=fetched.sha256,
+    )
+    page.current_revision_id = revision.id
+    page.status = "imported"
+    page.unavailable_reason = None
+    page.last_error = None
+    page.attempts += 1
+    page.last_attempt_at = dt.datetime.now(dt.UTC)
+    session.flush()
+    return revision
+
+
+def store_page_revision(
+    session: Session,
+    page_id: int,
+    parsed: ParsedPage,
+    *,
+    url: str,
+    fetched_at: dt.datetime,
+    raw_sha256: str,
+) -> models.PageRevision:
+    """Keep immutable parsed content without recording a fetch attempt."""
+    digest = parsed.content_sha256
     revision = session.scalar(
         select(models.PageRevision).where(
-            models.PageRevision.source_page_id == page.id,
-            models.PageRevision.content_sha256 == parsed.content_sha256,
+            models.PageRevision.source_page_id == page_id,
+            models.PageRevision.content_sha256 == digest,
         )
     )
     if revision is None:
         revision = models.PageRevision(
-            source_page_id=page.id,
-            url=fetched.url,
-            fetched_at=dt.datetime.fromisoformat(fetched.retrieved_at),
-            raw_sha256=fetched.sha256,
-            content_sha256=parsed.content_sha256,
+            source_page_id=page_id,
+            url=url,
+            fetched_at=fetched_at,
+            raw_sha256=raw_sha256,
+            content_sha256=digest,
             stage=parsed.stage,
             status_line=parsed.status_line,
             time_label=parsed.time_label,
@@ -82,13 +111,6 @@ def store_page(
             )
             for s in parsed.segments
         )
-    page.current_revision_id = revision.id
-    page.status = "imported"
-    page.unavailable_reason = None
-    page.last_error = None
-    page.attempts += 1
-    page.last_attempt_at = dt.datetime.now(dt.UTC)
-    session.flush()
     return revision
 
 
@@ -174,41 +196,40 @@ def _role(kind: int | None) -> str:
     return "unknown"
 
 
+def current_sitting_pages(
+    session: Session, term_id: int, sitting: int
+) -> list[tuple[models.SourcePage, models.PageRevision]]:
+    rows = session.execute(
+        select(models.SourcePage, models.PageRevision)
+        .join(models.PageRevision, models.PageRevision.id == models.SourcePage.current_revision_id)
+        .where(
+            models.SourcePage.term_id == term_id,
+            models.SourcePage.sitting_number == sitting,
+        )
+        .options(selectinload(models.PageRevision.segments))
+        .order_by(models.SourcePage.page)
+    )
+    return [(page, revision) for page, revision in rows]
+
+
 def assemble_sitting(
     session: Session, term_id: int, sitting: int, context: Context
 ) -> AssemblyResult:
     result = AssemblyResult()
-    pages = session.scalars(
-        select(models.SourcePage)
-        .where(
-            models.SourcePage.term_id == term_id,
-            models.SourcePage.sitting_number == sitting,
-            models.SourcePage.current_revision_id.is_not(None),
-        )
-        .order_by(models.SourcePage.page)
-    ).all()
-    revisions = {
-        r.id: r
-        for r in session.scalars(
-            select(models.PageRevision)
-            .where(models.PageRevision.id.in_([p.current_revision_id for p in pages]))
-            .options(selectinload(models.PageRevision.segments))
-        )
-    }
-    by_number = {p.page: p for p in pages}
+    pages = current_sitting_pages(session, term_id, sitting)
+    by_number = {page.page: page for page, _ in pages}
     index = {
         (e.source_page_id, e.anchor): e
         for e in session.scalars(
             select(models.TranscriptIndexEntry).where(
-                models.TranscriptIndexEntry.source_page_id.in_([p.id for p in pages])
+                models.TranscriptIndexEntry.source_page_id.in_([page.id for page, _ in pages])
             )
         )
     }
     known: Collection[int] = context.known_speakers.get(term_id, set())
     inputs = [
-        PageInput(p.page, p.current_revision_id, parsed_from_revision(revisions[r]))
-        for p in pages
-        if (r := p.current_revision_id) is not None
+        PageInput(page.page, revision.id, parsed_from_revision(revision))
+        for page, revision in pages
     ]
     existing = {
         (s.page, s.anchor): s

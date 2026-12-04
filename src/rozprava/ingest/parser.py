@@ -16,15 +16,22 @@ import hashlib
 import html
 import json
 import re
+import unicodedata
 from collections.abc import Iterable, Sequence
 from dataclasses import asdict, dataclass, field
 
-PARSER_VERSION = 1
+PARSER_VERSION = 2
 UNANCHORED_BASE = 100  # speech order for labelled starts without an rN anchor
 ENCODING = "cp1250"
 
-DRAFT = "Neprošlo jazykovou korekturou, neautorizováno!"
-EDITED = "Neautorizováno!"
+_STAGE_BY_STATUS = {
+    None: "final",
+    "neprošlo jazykovou korekturou, neautorizováno!": "draft",
+    "neautorizováno!": "edited",
+    "autorizováno, neprošlo jazykovou korekturou!": "final",
+    "autorizováno, neprošlo jazykovou korekturou": "final",
+}
+_STATUS_IGNORABLE = str.maketrans("", "", "\u2060\u00ad")
 
 _BODY = re.compile(r"(?s)<!-- sx -->(.*?)<!-- sy -->")
 _STATUS = re.compile(r'(?is)<p class="status[^"]*">(.*?)</p>')
@@ -51,6 +58,10 @@ _HEADING_MARK = "\x00heading\x00"
 
 class ParseError(ValueError):
     """The page does not have the expected transcript layout."""
+
+
+class UnknownStatusLine(ParseError):
+    """The transcript status line has no known publication stage."""
 
 
 @dataclass(frozen=True)
@@ -102,11 +113,14 @@ def clean(fragment: str) -> str:
 
 
 def stage_of(status_line: str | None) -> str:
-    if status_line is None:
-        return "final"
-    if status_line == EDITED:
-        return "edited"
-    return "draft"  # DRAFT, or anything unexpected: treat as least final
+    key = None
+    if status_line is not None:
+        text = unicodedata.normalize("NFC", status_line.translate(_STATUS_IGNORABLE))
+        key = " ".join(text.split()).casefold()
+    stage = _STAGE_BY_STATUS.get(key)
+    if stage is None:
+        raise UnknownStatusLine(f"Unrecognized transcript status {status_line!r}")
+    return stage
 
 
 def _paragraphs(chunk: str) -> list[str]:

@@ -21,7 +21,7 @@ from rozprava import models
 from rozprava.ai import Embedder
 from rozprava.ingest import embed, forms, metadata, store
 from rozprava.ingest.fetch import Fetched, FetchError, Forbidden, NotFound
-from rozprava.ingest.parser import ParseError, parse_page
+from rozprava.ingest.parser import ParseError, UnknownStatusLine, parse_page
 from rozprava.morphology import Analyzer
 
 LOCK_KEY = 0x526F7A70  # "Rozp": transcripts and metadata
@@ -55,6 +55,7 @@ class PageCounts:
     unchanged: int = 0
     failed: int = 0
     unavailable: int = 0
+    unknown_status: int = 0
 
     def as_dict(self) -> dict[str, int]:
         return dict(vars(self))
@@ -292,6 +293,8 @@ class Runner:
                     raise
                 store.record_failure(session, page, f"{type(error).__name__}: {error}")
                 counts.failed += 1
+                if isinstance(error, UnknownStatusLine):
+                    counts.unknown_status += 1
                 log.warning("failed %s: %s", url, error)
                 return
             if parsed.replaced_characters:

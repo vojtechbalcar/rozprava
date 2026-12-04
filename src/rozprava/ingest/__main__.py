@@ -6,6 +6,7 @@
     uv run python -m rozprava.ingest update              # metadata, votes, new and non-final pages
     uv run python -m rozprava.ingest refresh [--term …]  # re-download imported pages
     uv run python -m rozprava.ingest assemble            # re-assemble changed sittings
+    uv run python -m rozprava.ingest backfill-stages [--dry-run]  # use stored status lines
     uv run python -m rozprava.ingest retry [--unavailable]
     uv run python -m rozprava.ingest forms [--rebuild] [--limit N]  # Czech word forms
     uv run python -m rozprava.ingest embed [--limit N]  # meaning search (Voyage, paid)
@@ -30,7 +31,7 @@ from sqlalchemy import func, select
 
 from rozprava import ai, models
 from rozprava.db import get_engine, get_session_factory
-from rozprava.ingest import embed, forms, metadata
+from rozprava.ingest import embed, forms, metadata, reclassify
 from rozprava.ingest.fetch import Cache, Fetcher, FetchError
 from rozprava.ingest.runner import (
     LOCK_KEY,
@@ -91,6 +92,30 @@ def print_status() -> None:
             print(f"run {run.id} {run.command} {run.status} (pid {run.pid}, finished {finished})")
 
 
+def backfill_stages(dry_run: bool) -> None:
+    with (
+        get_engine().connect() as lock_connection,
+        import_lock(lock_connection),
+        get_session_factory().begin() as session,
+    ):
+        result = reclassify.backfill(session, dry_run=dry_run)
+
+    mode = "Dry run" if dry_run else "Committed"
+    print(
+        f"{mode}: {result.page_revisions_changed:,} page stage changes across "
+        f"{result.sittings:,} sittings, {result.unknown_status:,} unknown status lines."
+    )
+    print(
+        f"{'Stage':<8} {'Pages before':>14} {'Pages after':>14} "
+        f"{'Speeches before':>16} {'Speeches after':>15}"
+    )
+    for stage in models.STAGES:
+        print(
+            f"{stage:<8} {result.pages_before[stage]:>14,} {result.pages_after[stage]:>14,} "
+            f"{result.speeches_before[stage]:>16,} {result.speeches_after[stage]:>15,}"
+        )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m rozprava.ingest", description=(__doc__ or "").split("\n\n")[0]
@@ -104,6 +129,10 @@ def main(argv: list[str] | None = None) -> int:
         sub.add_argument("--limit", type=int, help="at most this many pages")
     assemble = commands.add_parser("assemble", help="re-assemble sittings whose pages changed")
     assemble.add_argument("--term", type=int, choices=sorted(TERM_NUMBERS), action="append")
+    stages = commands.add_parser(
+        "backfill-stages", help="correct current transcript and speech stages from stored notices"
+    )
+    stages.add_argument("--dry-run", action="store_true", help="preview counts without writing")
     retry = commands.add_parser("retry", help="queue failed pages again")
     retry.add_argument("--term", type=int, choices=sorted(TERM_NUMBERS), action="append")
     retry.add_argument("--unavailable", action="store_true", help="also pages marked unavailable")
@@ -122,9 +151,13 @@ def main(argv: list[str] | None = None) -> int:
     configure_logging()
     settings = get_settings()
     terms = getattr(args, "term", None) or sorted(TERM_NUMBERS)
-    cache = Cache(settings.cache_dir / "http")  # type: ignore[operator]
-    model = model_path(settings.data_dir)
     try:
+        if args.command == "backfill-stages":
+            backfill_stages(args.dry_run)
+            return 0
+
+        cache = Cache(settings.cache_dir / "http")  # type: ignore[operator]
+        model = model_path(settings.data_dir)
         lock_key = VOTES_LOCK_KEY if args.command == "votes" else LOCK_KEY
         with (
             get_engine().connect() as lock_connection,
