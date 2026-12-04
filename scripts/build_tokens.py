@@ -1,16 +1,3 @@
-"""Generate src/rozprava/static/css/tokens.css from DESIGN.md.
-
-DESIGN.md is the single source of truth. This script copies or derives:
-- §14.1: the CSS variables block (colours, dark theme, shadows, base rules), verbatim
-- §4.1: font stacks (family plus its listed fallbacks)
-- §4.2: the type scale table, and its "Mobile (<640px)" overrides
-- §5.1: the spacing scale
-
-Components are written by hand in app.css on top of these.
-
-Usage: uv run python scripts/build_tokens.py [--check]
-"""
-
 import re
 import sys
 from pathlib import Path
@@ -22,7 +9,6 @@ GENERIC = {"Sans": "sans-serif", "Serif": "serif", "Mono": "monospace"}
 
 
 def section(text: str, heading: str) -> str:
-    """The body of a section, from its heading to the next heading of any level."""
     start = text.index(heading)
     rest = text[start + len(heading) :]
     end = re.search(r"\n#{2,4} ", rest)

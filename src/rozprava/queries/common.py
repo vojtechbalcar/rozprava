@@ -62,7 +62,6 @@ def parse_slug(slug: str) -> int | None:
 
 
 def role_from_label(label: str | None, name: str) -> str | None:
-    """'Místopředseda PSP' from 'Místopředseda PSP Jan Skopeček'; None for plain MPs."""
     if not label or not label_names(label, name):
         return None
     role = re.sub(r"\s+", " ", label).strip()[: -len(name)].strip()
@@ -88,7 +87,6 @@ def psp_page_url(year: int, sitting: int, page: int, anchor: int | None = None) 
 
 
 def status_line(stage: str) -> str | None:
-    """The source's own wording of its publication stage (DESIGN.md §7.6)."""
     return {
         "draft": "Neprošlo jazykovou korekturou, neautorizováno!",
         "edited": "Neautorizováno!",
@@ -96,7 +94,6 @@ def status_line(stage: str) -> str | None:
 
 
 class Clubs:
-    """Club organs of the loaded terms, and dated memberships, for party labels."""
 
     def __init__(self, session: Session, person_ids: Iterable[int] | None = None):
         rows = session.execute(
@@ -113,7 +110,7 @@ class Clubs:
             query = query.where(models.Membership.person_id.in_(list(set(person_ids))))
         self.spells: dict[int, list[Spell]] = defaultdict(list)
         for m in session.scalars(query):
-            self.spells[m.person_id].append(Spell(m.organization_id, m.valid_from, m.valid_to))
+            self. spells[m.person_id].append(Spell(m.organization_id, m.valid_from, m.valid_to))
 
     def orgs_for(self, keys: Iterable[str]) -> list[int]:
         wanted = set(keys)
