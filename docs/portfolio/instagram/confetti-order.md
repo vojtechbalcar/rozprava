@@ -1,0 +1,15 @@
+# Confetti Order
+
+*Design philosophy for the Memphis poster. Part of [[instagram-posters]].*
+
+Confetti Order begins from a deliberate collision: the loud, toy-like geometry of 1980s Milanese design set against the patience of a census. Its worlds are built from the simplest solids — the disc, the half-disc, the triangle, the bar, the squiggle — but nothing falls where chance would drop it. Every playful mark is seated. The movement holds that joy becomes legible only when it submits to a system, and that a system becomes lovable only when it is allowed to wear colour. At a glance the work reads as a party; on the second look it reads as a meticulously surveyed seating plan in which each fragment has its numbered place.
+
+Space is treated as a floor plan rather than a backdrop. Large flat fields of pastel are laid down like laminate; on them, hundreds of small tokens — identical in weight, different in silhouette — are arranged in rows, arcs and grids with the obsessive regularity of a surveyor's notebook. Hard offset shadows, always cast in the same direction and always to the same depth, give every object the weight of a small painted sculpture standing on that floor. Even the outlying confetti obeys a hidden lattice. The composition must feel painstakingly placed, the product of countless hours spent nudging a single triangle until the whole page settles.
+
+Colour is a strict household of pastel and primary: bubblegum pink, mint, lilac, cobalt, a hot vermilion, and black used like ink, never like shading. One colour is withheld from decoration entirely and kept in reserve as a signal. It appears only where something answers, only where one mark is singled out from the crowd. This single rule gives the riot its meaning: the eye learns within seconds that everything is ornament except the bright exceptions, and it goes hunting for them. The calibration is master-level work — every hue tuned against its neighbours until no swatch shouts louder than its role.
+
+Scale moves in two registers at once: monumental letterforms and objects you could hold in one hand, against a dust of marks no bigger than a fingernail. Rhythm comes from repetition with small variation, so the accumulation reads as a population rather than a wallpaper. Patterns — dots, stripes, zigzags — are used as materials, like laminate samples cut cleanly into shapes, never left to bleed.
+
+Typography is architectural and sparse. Letters are heavy and wide, set as objects that cast shadows like everything else; a small monospaced voice supplies clinical labels and legends, as if the page were a plate from an exuberant field guide. Words are few, and they never overlap the drawing: every text block stands in its own cleared ground with generous margins.
+
+The finished piece must look as if it came from a studio at the very top of its craft: crisp vector edges, shadow offsets identical to the pixel, rows aligned on true arcs, no element touching another by accident. It should reward the long look, revealing more order the more playful it seems.

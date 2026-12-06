@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>Rozprava · Rubberhose (Elastic Ink)</title>
+<!-- Instagram 4:5 poster, 1080×1350. Rendered by scripts/instagram_posters.py. -->
+<style>
+  @font-face { font-family: "Erica One"; src: url("fonts/EricaOne-Regular.ttf") format("truetype"); }
+  @font-face { font-family: "Big Shoulders"; font-weight: 700; src: url("fonts/BigShoulders-Bold.ttf") format("truetype"); }
+  @font-face { font-family: "Arsenal SC"; src: url("fonts/ArsenalSC-Regular.ttf") format("truetype"); }
+  html, body { margin: 0; padding: 0; background: #F2E3C2; }
+  svg { display: block; }
+</style>
+</head>
+<body>
+<svg id="poster" xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350"></svg>
+<script>
+"use strict";
+const NS = "http://www.w3.org/2000/svg";
+const W = 1080, H = 1350;
+const C = {
+  paper: "#F2E3C2", ray: "#EAD6AC", sheet: "#FBF5E6", ink: "#211A16",
+  brick: "#C2412D", brickDark: "#8E2C1D", brickMid: "#A93624",
+  ochre: "#CF8A2B", ochreLight: "#E7AF52", teal: "#2F6E69", tealDark: "#1F4F4B",
+  silver: "#D8CFBC", silverDark: "#B3A68E", glove: "#FBF7EC", mouth: "#5B1B12", cheek: "#E58468",
+  match: "#FFE45E",                         // reserved: the one matched word
+};
+const LINE = 9, THIN = 5;                   // the two line weights
+
+const svg = document.getElementById("poster");
+function el(tag, attrs = {}, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  (parent || svg).appendChild(e);
+  return e;
+}
+function rng(seed) {
+  return () => {
+    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const boxes = [];
+function keep(name, node, kind, pad = 0) {
+  const b = node.getBoundingClientRect();
+  const box = { name, kind, x: b.x - pad, y: b.y - pad, w: b.width + 2 * pad, h: b.height + 2 * pad };
+  boxes.push(box);
+  return box;
+}
+function keepGlyphs(name, textEl, kind, pad = 0) {
+  const n = textEl.getNumberOfChars();
+  for (let i = 0; i < n; i++) {
+    const r = textEl.getExtentOfChar(i);
+    if (r.width === 0) continue;
+    boxes.push({ name, kind, glyph: true, x: r.x - pad, y: r.y - pad, w: r.width + 2 * pad, h: r.height + 2 * pad });
+  }
+}
+const ink = (w = LINE) => ({ stroke: C.ink, "stroke-width": w, "stroke-linejoin": "round", "stroke-linecap": "round" });
+
+// ---------------------------------------------------------------- parts
+// Union outline: every shape stroked thick in ink, then every shape filled on top,
+// so only the silhouette keeps a contour (the inker's single closed line).
+function union(parent, shapes, fill, w = LINE) {
+  const g = el("g", {}, parent);
+  for (const [tag, a] of shapes) el(tag, { ...a, fill: C.ink, stroke: C.ink, "stroke-width": w * 2, "stroke-linejoin": "round" }, g);
+  for (const [tag, a] of shapes) el(tag, { ...a, fill }, g);
+  return g;
+}
+function capsule(x, y, angle, length, width) {
+  // A finger: rounded bar from (x, y) pointing up, turned by angle (degrees).
+  return ["rect", { x: x - width / 2, y: y - length, width, height: length + width / 2, rx: width / 2,
+    transform: `rotate(${angle} ${x} ${y})` }];
+}
+
+// The four-fingered glove, open palm. Local frame: wrist at 0,0, fingers up.
+function gloveOpen(parent, transform) {
+  const g = el("g", { transform }, parent);
+  const fingers = [[-18, -58, -20, 40], [-6, -64, -7, 50], [7, -63, 7, 47], [19, -55, 21, 36]];
+  const shapes = [
+    ["ellipse", { cx: 0, cy: -38, rx: 32, ry: 30 }],
+    capsule(-27, -36, -64, 34, 21),
+    ...fingers.map(([x, y, a, l]) => capsule(x, y, a, l, 20)),
+  ];
+  union(g, shapes, C.glove);
+  // Finger separations and the three stitched lines on the back of the hand.
+  for (let i = 0; i < fingers.length - 1; i++) {
+    const [x1, y1, a1, l1] = fingers[i], [x2, y2, a2, l2] = fingers[i + 1];
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2 - 4, a = ((a1 + a2) / 2) * Math.PI / 180, l = Math.min(l1, l2) - 14;
+    el("path", { d: `M${mx},${my} l${(Math.sin(a) * l).toFixed(1)},${(-Math.cos(a) * l).toFixed(1)}`, fill: "none", ...ink(THIN) }, g);
+  }
+  for (const dx of [-11, 0, 11]) el("path", { d: `M${dx},-24 q${dx * 0.15},-10 ${dx * 0.2},-22`, fill: "none", ...ink(4) }, g);
+  cuff(g);
+  return g;
+}
+// The glove closed around a handle that runs across it (handle drawn by the caller, below).
+function gloveGrip(parent, transform) {
+  const g = el("g", { transform }, parent);
+  union(g, [
+    ["rect", { x: -31, y: -80, width: 62, height: 70, rx: 27 }],
+    capsule(-24, -62, 58, 40, 21),
+  ], C.glove);
+  for (const y of [-58, -42, -26]) el("path", { d: `M6,${y} q14,-3 22,4`, fill: "none", ...ink(THIN) }, g);
+  cuff(g);
+  return g;
+}
+function cuff(g) {
+  union(g, [["path", { d: "M-27,-12 Q0,-20 27,-12 L31,14 Q0,22 -31,14 Z" }]], C.glove);
+  el("path", { d: "M-29,1 Q0,8 29,1", fill: "none", ...ink(THIN) }, g);
+}
+
+// Pie-cut eye: white oval, black pupil with a wedge taken out of its upper right.
+function eye(parent, cx, cy, look) {
+  const g = el("g", {}, parent);
+  el("ellipse", { cx, cy, rx: 22, ry: 32, fill: C.glove, ...ink(6) }, g);
+  const px = cx + look[0], py = cy + look[1], rx = 12.5, ry = 21;
+  const a1 = (-80 * Math.PI) / 180, a2 = (-28 * Math.PI) / 180;    // the cut, as on a model sheet
+  const p = (a) => `${(px + rx * Math.cos(a)).toFixed(2)},${(py + ry * Math.sin(a)).toFixed(2)}`;
+  el("path", { d: `M${px},${py} L${p(a2)} A${rx},${ry} 0 1 1 ${p(a1)} Z`, fill: C.ink }, g);
+  return g;
+}
+
+function noodle(parent, d) {
+  el("path", { d, fill: "none", stroke: C.ink, "stroke-width": 17, "stroke-linecap": "round", "stroke-linejoin": "round" }, parent);
+}
+
+// Points and normals along a path, for the text rows on the transcript.
+function sampler(pathEl) {
+  const total = pathEl.getTotalLength();
+  return {
+    total,
+    at(s) {
+      const a = pathEl.getPointAtLength(Math.max(0, s - 0.5)), b = pathEl.getPointAtLength(Math.min(total, s + 0.5));
+      const p = pathEl.getPointAtLength(s);
+      const dx = b.x - a.x, dy = b.y - a.y, n = Math.hypot(dx, dy) || 1;
+      return { x: p.x, y: p.y, tx: dx / n, ty: dy / n, nx: -dy / n, ny: dx / n };
+    },
+  };
+}
+
+function build() {
+  const defs = el("defs");
+  // Paper grain and a warm vignette: material, not a filter effect.
+  const grain = el("filter", { id: "grain", x: 0, y: 0, width: "100%", height: "100%" }, defs);
+  el("feTurbulence", { type: "fractalNoise", baseFrequency: 0.85, numOctaves: 3, seed: 1930, result: "n" }, grain);
+  el("feColorMatrix", { type: "matrix", values: "0 0 0 0 0.13  0 0 0 0 0.10  0 0 0 0 0.08  0 0 0 -1.15 0.62" }, grain);
+  const vignette = el("radialGradient", { id: "vignette", cx: "50%", cy: "46%", r: "75%" }, defs);
+  el("stop", { offset: "62%", "stop-color": C.ink, "stop-opacity": 0 }, vignette);
+  el("stop", { offset: "100%", "stop-color": C.ink, "stop-opacity": 0.2 }, vignette);
+  const hatch = el("pattern", { id: "grille", width: 11, height: 11, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, defs);
+  el("path", { d: "M0,0 H11 M0,0 V11", stroke: C.ink, "stroke-width": 1.6, opacity: 0.22 }, hatch);
+
+  el("rect", { width: W, height: H, fill: C.paper });
+
+  // ------------------------------------------------------------ frame and sunburst
+  const inner = { x: 48, y: 48, w: W - 96, h: H - 96, r: 34 };
+  const clip = el("clipPath", { id: "inside" }, defs);
+  el("rect", { x: inner.x, y: inner.y, width: inner.w, height: inner.h, rx: inner.r }, clip);
+  const sun = el("g", { "clip-path": "url(#inside)" });
+  const sx = 560, sy = 560, rays = 32;
+  for (let i = 0; i < rays; i += 2) {
+    const a0 = (i * 2 * Math.PI) / rays, a1 = ((i + 1) * 2 * Math.PI) / rays, R = 1400;
+    el("path", { d: `M${sx},${sy} L${sx + R * Math.cos(a0)},${sy + R * Math.sin(a0)} L${sx + R * Math.cos(a1)},${sy + R * Math.sin(a1)} Z`, fill: C.ray }, sun);
+  }
+  el("rect", { x: 28, y: 28, width: W - 56, height: H - 56, rx: 46, fill: "none", ...ink(10) });
+  el("rect", { x: inner.x, y: inner.y, width: inner.w, height: inner.h, rx: inner.r, fill: "none", ...ink(3.5) });
+  for (const [x, y] of [[38, 38], [W - 38, 38], [38, H - 38], [W - 38, H - 38]]) {
+    el("circle", { cx: x, cy: y, r: 13, fill: C.brick, ...ink(4) });
+    el("circle", { cx: x, cy: y, r: 4, fill: C.ink });
+  }
+
+  // ------------------------------------------------------------ title
+  const arcCx = W / 2, arcCy = 980, arcR = 800;
+  const titlePath = el("path", { id: "title-arc", d: `M${arcCx - arcR},${arcCy} A${arcR},${arcR} 0 0 1 ${arcCx + arcR},${arcCy}`, fill: "none" }, defs);
+  const title = el("g");
+  const tt = { "font-family": "Erica One", "font-size": 132, "letter-spacing": "0.02em", "text-anchor": "middle" };
+  const mkTitle = (attrs) => {
+    const t = el("text", { ...tt, ...attrs }, title);
+    const tp = el("textPath", { href: "#title-arc", startOffset: "50%" }, t);
+    tp.textContent = "ROZPRAVA";
+    return t;
+  };
+  const probe = el("text", { ...tt, x: 0, y: -999 }, defs); probe.textContent = "ROZPRAVA";
+  tt["font-size"] = Math.round((132 * 720) / probe.getComputedTextLength());
+  mkTitle({ fill: C.ink, stroke: C.ink, "stroke-width": 22, "stroke-linejoin": "round", transform: "translate(7 11)" });
+  const titleFace = mkTitle({ fill: C.brick, stroke: C.ink, "stroke-width": 14, "stroke-linejoin": "round", "paint-order": "stroke" });
+  mkTitle({ fill: "none", stroke: C.ochreLight, "stroke-width": 3, opacity: 0.9, transform: "translate(-2 -3)" });
+  keepGlyphs("title", titleFace, "text", 8);
+
+  // ------------------------------------------------------------ banner
+  const bR = 900, bCy = 1190, half = 0.424, bw = 72;
+  const bTop = (a) => [W / 2 + bR * Math.sin(a), bCy - bR * Math.cos(a)];
+  const bBot = (a) => [W / 2 + (bR - bw) * Math.sin(a), bCy - (bR - bw) * Math.cos(a)];
+  const banner = el("g");
+  // Tails: folded back behind the band, notched like a swallowtail.
+  for (const side of [-1, 1]) {
+    const a = side * (half - 0.02), a2 = side * (half + 0.075);
+    const [x1, y1] = bTop(a), [x2, y2] = bBot(a);
+    const [x3, y3] = bTop(a2), [x4, y4] = bBot(a2);
+    const nx = (x3 + x4) / 2 - side * 22, ny = (y3 + y4) / 2;
+    el("path", { d: `M${x1},${y1 + 26} L${x3},${y3 + 26} L${nx},${ny + 26} L${x4},${y4 + 26} L${x2},${y2 + 26} Z`, fill: C.tealDark, ...ink(7) }, banner);
+  }
+  const band = `M${bTop(-half).join(",")} A${bR},${bR} 0 0 1 ${bTop(half).join(",")} L${bBot(half).join(",")} A${bR - bw},${bR - bw} 0 0 0 ${bBot(-half).join(",")} Z`;
+  el("path", { d: band, fill: C.teal, ...ink(7) }, banner);
+  const mid = bR - bw / 2 - 15;
+  el("path", { id: "banner-arc", d: `M${W / 2 - mid},${bCy} A${mid},${mid} 0 0 1 ${W / 2 + mid},${bCy}`, fill: "none" }, defs);
+  const bt = el("text", { "font-family": "Big Shoulders", "font-weight": 700, "font-size": 44, "letter-spacing": "0.1em", fill: C.sheet, "text-anchor": "middle" }, banner);
+  const btp = el("textPath", { href: "#banner-arc", startOffset: "50%" }, bt);
+  btp.textContent = "CO VE SNĚMOVNĚ OPRAVDU ZAZNĚLO";
+  keepGlyphs("banner", bt, "text", 2);
+
+  // ------------------------------------------------------------ transcript ribbon
+  const ribbonD = "M 454 962 C 450 884 384 852 300 846 C 200 840 118 820 102 740 C 88 668 150 600 236 606 C 292 610 316 652 292 684";
+  const ribbonPath = el("path", { d: ribbonD, fill: "none" }, defs);
+  const rib = sampler(ribbonPath);
+  const ribbonArt = el("g", { id: "ribbon" });
+  const shape = el("g", { id: "ribbon-shape" }, defs);
+  el("path", { d: ribbonD, fill: "none", stroke: C.ink, "stroke-width": 58, "stroke-linecap": "square", "stroke-linejoin": "round" }, shape);
+  el("path", { d: ribbonD, fill: "none", stroke: C.sheet, "stroke-width": 46, "stroke-linecap": "square", "stroke-linejoin": "round" }, shape);
+  // Three rows of words: dashes of honest length, never legible, never a quotation.
+  const words = rng(2021);
+  const rows = [-8.5, 8.5];                // ticker tape: two lines of fine print
+  const laid = [];
+  for (const off of rows) {
+    let s = 30 + words() * 12;
+    while (s < rib.total - 16) {
+      const len = 8 + Math.floor(words() * 7) * 7;
+      const e = Math.min(s + len, rib.total - 12);
+      let d = "";
+      for (let t = s; t <= e; t += 3) {
+        const q = rib.at(t);
+        d += `${d ? "L" : "M"}${(q.x + q.nx * off).toFixed(1)},${(q.y + q.ny * off).toFixed(1)} `;
+      }
+      laid.push({ off, s, e, d });
+      s = e + 8 + words() * 3;
+    }
+  }
+  // The match: a medium-length word on the upper line where the tape runs level,
+  // nearest the target, with the whole lens clear of the desk.
+  const wordCentre = (w) => {
+    const q = rib.at((w.s + w.e) / 2);
+    return { x: q.x + q.nx * w.off, y: q.y + q.ny * w.off, level: Math.abs(q.tx) };
+  };
+  const candidates = laid.filter((w) => {
+    const c = wordCentre(w), len = w.e - w.s;
+    return w.off === rows[0] && len >= 24 && len <= 40 && c.level > 0.9 && (c.x + 92 < 330 || c.y + 92 < 924);
+  });
+  const toTarget = (w) => { const c = wordCentre(w); return Math.hypot(c.x - 200, c.y - 836); };
+  const hiWord = candidates.reduce((a, b) => (toTarget(b) < toTarget(a) ? b : a));
+  for (const w of laid) {
+    if (w === hiWord) el("path", { d: w.d, fill: "none", stroke: C.match, "stroke-width": 14, "stroke-linecap": "round" }, shape);
+    el("path", { d: w.d, fill: "none", stroke: C.ink, "stroke-width": 4.5, "stroke-linecap": "round", opacity: w === hiWord ? 1 : 0.8 }, shape);
+  }
+  el("use", { href: "#ribbon-shape" }, ribbonArt);
+  keep("ribbon", ribbonArt, "art");
+
+  // The magnifier's geometry: lens over the match, handle toward the microphone,
+  // the fist around the handle and the wrist under it, where the left arm ends.
+  const mid2 = rib.at((hiWord.s + hiWord.e) / 2);
+  const lens = { x: mid2.x + mid2.nx * hiWord.off, y: mid2.y + mid2.ny * hiWord.off, r: 64 };
+  const h = (-20 * Math.PI) / 180;
+  const along = (d) => [lens.x + Math.cos(h) * d, lens.y + Math.sin(h) * d];
+  const [hx0, hy0] = along(lens.r + 14), [hx1, hy1] = along(lens.r + 124);
+  const [px, py] = along(lens.r + 74);
+  const wrist = [px - 45 * Math.sin(h), py + 45 * Math.cos(h)];
+
+  // ------------------------------------------------------------ rostrum
+  const rostrum = el("g", { id: "rostrum" });
+  el("ellipse", { cx: 560, cy: 1212, rx: 250, ry: 13, fill: C.ink, opacity: 0.16 }, rostrum);
+  el("path", { d: "M 372 962 L 748 962 L 724 1172 L 396 1172 Z", fill: C.brick, ...ink() }, rostrum);
+  el("rect", { x: 418, y: 994, width: 284, height: 146, rx: 14, fill: C.brickMid, ...ink(THIN) }, rostrum);
+  const plaque = el("g", {}, rostrum);
+  el("rect", { x: 440, y: 1022, width: 240, height: 90, rx: 12, fill: C.ochre, ...ink(THIN) }, plaque);
+  el("rect", { x: 450, y: 1032, width: 220, height: 70, rx: 7, fill: "none", stroke: C.ink, "stroke-width": 2, opacity: 0.55 }, plaque);
+  const pt = { "font-family": "Big Shoulders", "font-weight": 700, "font-size": 27, "letter-spacing": "0.08em", fill: C.ink, "text-anchor": "middle" };
+  const p1 = el("text", { x: 560, y: 1063, ...pt }, plaque); p1.textContent = "STENOZÁZNAMY";
+  const p2 = el("text", { x: 560, y: 1094, ...pt }, plaque); p2.textContent = "OD ROKU 2021";
+  el("rect", { x: 330, y: 924, width: 460, height: 44, rx: 14, fill: C.brickDark, ...ink() }, rostrum);
+  el("path", { d: "M 350 938 H 770", stroke: C.ochreLight, "stroke-width": 4, opacity: 0.5, "stroke-linecap": "round" }, rostrum);
+  el("rect", { x: 352, y: 1168, width: 416, height: 32, rx: 10, fill: C.brickDark, ...ink() }, rostrum);
+  keep("rostrum", rostrum, "art");
+
+  // ------------------------------------------------------------ microphone
+  const mic = el("g", { id: "mic" });
+  const neckD = "M 560 664 C 560 742 650 764 632 834 C 620 884 596 902 604 930";
+  el("path", { d: neckD, fill: "none", stroke: C.ink, "stroke-width": 34, "stroke-linecap": "round" }, mic);
+  el("path", { d: neckD, fill: "none", stroke: C.silver, "stroke-width": 18, "stroke-linecap": "round" }, mic);
+  el("path", { d: neckD, fill: "none", stroke: C.ink, "stroke-width": 18, "stroke-dasharray": "2.5 8", opacity: 0.55 }, mic);
+  el("rect", { x: 576, y: 916, width: 58, height: 20, rx: 6, fill: C.ochre, ...ink(THIN + 1) }, mic);
+
+  // Arms: rubber tubes from the collar, no elbows.
+  noodle(mic, `M 532 676 C 486 716 ${wrist[0] + 64} ${wrist[1] + 74} ${wrist[0]} ${wrist[1]}`);
+  noodle(mic, "M 592 672 C 668 670 734 640 778 566");
+
+  const hx = 560, hy = 560, hr = 86;
+  const headClip = el("clipPath", { id: "head" }, defs);
+  el("circle", { cx: hx, cy: hy, r: hr }, headClip);
+  const head = el("g", {}, mic);
+  el("circle", { cx: hx, cy: hy, r: hr, fill: C.silverDark }, head);
+  const lit = el("g", { "clip-path": "url(#head)" }, head);
+  el("circle", { cx: hx - 13, cy: hy - 15, r: hr - 4, fill: C.silver }, lit);
+  el("circle", { cx: hx, cy: hy, r: hr, fill: "url(#grille)" }, lit);
+  el("ellipse", { cx: hx - 44, cy: hy - 46, rx: 22, ry: 12, fill: C.glove, opacity: 0.9, transform: `rotate(-38 ${hx - 44} ${hy - 46})` }, lit);
+  el("circle", { cx: hx, cy: hy, r: hr, fill: "none", ...ink(LINE + 1) }, head);
+  // Collar.
+  el("rect", { x: hx - 38, y: hy + hr - 12, width: 76, height: 34, rx: 10, fill: C.ochre, ...ink(THIN + 1) }, mic);
+  el("path", { d: `M ${hx - 30} ${hy + hr + 5} H ${hx + 30}`, ...ink(3) }, mic);
+  // Face.
+  const look = [-6, 7];
+  eye(mic, hx - 31, hy - 14, look);
+  eye(mic, hx + 31, hy - 14, look);
+  el("path", { d: `M ${hx - 52} ${hy - 58} q 18 -14 36 -2`, fill: "none", ...ink(6) }, mic);
+  el("path", { d: `M ${hx + 16} ${hy - 60} q 18 -12 36 2`, fill: "none", ...ink(6) }, mic);
+  const mouthD = `M ${hx - 40} ${hy + 32} Q ${hx} ${hy + 92} ${hx + 40} ${hy + 32} Q ${hx} ${hy + 44} ${hx - 40} ${hy + 32} Z`;
+  const mouthClip = el("clipPath", { id: "mouth" }, defs);
+  el("path", { d: mouthD }, mouthClip);
+  el("path", { d: mouthD, fill: C.mouth }, mic);
+  el("ellipse", { cx: hx + 6, cy: hy + 66, rx: 20, ry: 12, fill: C.brick, "clip-path": "url(#mouth)" }, mic);
+  el("path", { d: mouthD, fill: "none", ...ink(6) }, mic);
+  el("ellipse", { cx: hx - 58, cy: hy + 26, rx: 13, ry: 8, fill: C.cheek, opacity: 0.75 }, mic);
+  el("ellipse", { cx: hx + 58, cy: hy + 26, rx: 13, ry: 8, fill: C.cheek, opacity: 0.75 }, mic);
+
+  // Waving glove with speed marks.
+  gloveOpen(mic, "translate(778 566) rotate(24) scale(1.04)");
+  for (const [d] of [["M 866 512 q 22 18 24 44"], ["M 894 488 q 30 26 30 64"]])
+    el("path", { d, fill: "none", ...ink(THIN) }, mic);
+  keep("mic", mic, "art");
+
+  // ------------------------------------------------------------ magnifier
+  // Held in the left glove over the matched word; the lens shows it larger.
+  const mag = el("g", { id: "magnifier" });
+  el("path", { d: `M${hx0},${hy0} L${hx1},${hy1}`, stroke: C.ink, "stroke-width": 34, "stroke-linecap": "round" }, mag);
+  el("path", { d: `M${hx0},${hy0} L${hx1},${hy1}`, stroke: C.brickDark, "stroke-width": 18, "stroke-linecap": "round" }, mag);
+  const lensClip = el("clipPath", { id: "lens" }, defs);
+  el("circle", { cx: lens.x, cy: lens.y, r: lens.r }, lensClip);
+  const glass = el("g", { "clip-path": "url(#lens)" }, mag);
+  el("circle", { cx: lens.x, cy: lens.y, r: lens.r, fill: C.paper }, glass);
+  el("use", { href: "#ribbon-shape", transform: `translate(${lens.x} ${lens.y}) scale(2.1) translate(${-lens.x} ${-lens.y})` }, glass);
+  el("circle", { cx: lens.x, cy: lens.y, r: lens.r, fill: "#FFFFFF", opacity: 0.16 }, glass);
+  el("path", { d: `M ${lens.x - 40} ${lens.y - 14} A 44 44 0 0 1 ${lens.x - 12} ${lens.y - 42}`, fill: "none", stroke: "#FFFFFF", "stroke-width": 8, "stroke-linecap": "round", opacity: 0.9 }, glass);
+  el("circle", { cx: lens.x, cy: lens.y, r: lens.r + 8, fill: "none", stroke: C.ink, "stroke-width": 30 }, mag);
+  el("circle", { cx: lens.x, cy: lens.y, r: lens.r + 8, fill: "none", stroke: C.ochre, "stroke-width": 15 }, mag);
+  el("circle", { cx: lens.x, cy: lens.y, r: lens.r + 4, fill: "none", stroke: C.ochreLight, "stroke-width": 3, opacity: 0.9 }, mag);
+  gloveGrip(mag, `translate(${wrist[0].toFixed(1)} ${wrist[1].toFixed(1)}) rotate(${((h * 180) / Math.PI).toFixed(1)})`);
+  boxes.push({ name: "lens", kind: "art", x: lens.x - lens.r - 24, y: lens.y - lens.r - 24, w: 2 * lens.r + 48, h: 2 * lens.r + 48 });
+
+  // Layer order: ribbon behind the rostrum (it comes out of the desk), mic on the desk, magnifier on top.
+  svg.insertBefore(ribbonArt, rostrum);
+
+  // ------------------------------------------------------------ credits
+  const credits = el("text", { x: W / 2, y: 1262, "font-family": "Arsenal SC", "font-size": 27, "letter-spacing": "0.12em", fill: C.ink, "text-anchor": "middle" });
+  credits.textContent = "doslovné citace s odkazem na přepis · odkaz v bio";
+  keep("credits", credits, "text", 4);
+
+  el("rect", { width: W, height: H, fill: "url(#vignette)", "pointer-events": "none" });
+  el("rect", { width: W, height: H, filter: "url(#grain)", opacity: 0.55, "pointer-events": "none" });
+
+  // ------------------------------------------------------------ check
+  const problems = [];
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i], b = boxes[j];
+      if ((a.kind !== "text" && b.kind !== "text") || a.name === b.name) continue;
+      const r = (q) => `[${q.x.toFixed(0)},${q.y.toFixed(0)} ${q.w.toFixed(0)}×${q.h.toFixed(0)}]`;
+      if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) problems.push(`${a.name} ${r(a)} overlaps ${b.name} ${r(b)}`);
+    }
+    const a = boxes[i];
+    if (a.kind === "text" && !a.glyph && (a.x < inner.x + 12 || a.y < inner.y + 12 || a.x + a.w > inner.x + inner.w - 12 || a.y + a.h > inner.y + inner.h - 12))
+      problems.push(`${a.name} crosses the frame`);
+  }
+  window.__report = { problems, boxes };
+}
+
+(async () => {
+  await Promise.all([
+    document.fonts.load('132px "Erica One"', "ROZPRAVA"),
+    document.fonts.load('700 44px "Big Shoulders"', "CO VE SNĚMOVNĚ OPRAVDU ZAZNĚLO"),
+    document.fonts.load('27px "Arsenal SC"', "doslovné citace"),
+  ]);
+  build();
+  window.__ready = true;
+})().catch((e) => { window.__failed = String((e && e.stack) || e); });
+</script>
+</body>
+</html>

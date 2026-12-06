@@ -1,0 +1,13 @@
+# Phosphor Record
+
+*Design philosophy for the pixel-art poster. Part of [[instagram-posters]].*
+
+Phosphor Record treats the single square pixel as a unit of testimony. It descends from the glowing raster of early home computers and game consoles, where every image was negotiated cell by cell inside a fixed palette and a fixed grid, and where scarcity forced each mark to justify itself. The movement embraces those constraints as discipline rather than nostalgia: a picture made of a few thousand deliberately placed squares, each one chosen, none left to an algorithm's blur. The result must feel hand-plotted — the patient work of an expert who set every pixel with tweezers.
+
+Space is a lit screen in a dark room. Compositions are built on a strict integer grid at one uniform pixel size: no fractional scaling, no mixed resolutions, no anti-aliased edges sneaking in. Depth is manufactured the old way — ordered dithering in checkerboard steps, stepped outlines, extruded block shadows. Gradients exist only as staircases of two-colour patterns, each step placed by rule. Negative space is genuinely dark, like unpowered phosphor, so whatever glows carries the full weight of attention.
+
+Colour is a short, fixed palette, chosen once and never extended: a midnight base, two violets for depth, a lilac grey for quiet structure, a warm paper white for words, and a pair of small hot accents. One luminous hue is held back from all decoration and used only as an indicator, the way a status lamp lights when a condition is met — never a gradient, never a background, only a signal. The palette discipline is itself a statement of craft: every pixel is one of a handful of known values, calibrated against the others with painstaking care.
+
+Rhythm comes from small repeated units arranged into large figures: rows of identical tiles bending into arcs, ranks of glyphs marching at a fixed advance, bracketed prompts and blinking cursors. The eye enjoys reading a large shape built from countless tiny, identical decisions. Typography is a custom bitmap alphabet drawn on the same grid as everything else, carrying its own diacritics without compromise; display letters use heavier strokes and stepped extrusion, small text keeps one crisp cell height. Text stays brief — a title, a prompt, a status line — the economy of a title screen.
+
+The finished work should stand beside the best hand-pixelled title screens: no stray pixels, no broken diagonals, symmetry wherever symmetry is promised, everything centred on whole pixels. It should look laboured over for days, the product of master-level execution, and reward close inspection at full size, where the precision of every placed square becomes the point.

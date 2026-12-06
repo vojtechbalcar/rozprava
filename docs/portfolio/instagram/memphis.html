@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>Rozprava · Memphis (Confetti Order)</title>
+<!-- Instagram 4:5 poster, 1080×1350. Rendered by scripts/instagram_posters.py. -->
+<style>
+  @font-face { font-family: "Boldonse"; src: url("fonts/Boldonse-Regular.ttf") format("truetype"); }
+  @font-face { font-family: "Outfit"; font-weight: 400; src: url("fonts/Outfit-Regular.ttf") format("truetype"); }
+  @font-face { font-family: "Outfit"; font-weight: 700; src: url("fonts/Outfit-Bold.ttf") format("truetype"); }
+  @font-face { font-family: "Geist Mono"; font-weight: 400; src: url("fonts/GeistMono-Regular.ttf") format("truetype"); }
+  html, body { margin: 0; padding: 0; background: #FFF4E6; }
+  svg { display: block; }
+</style>
+</head>
+<body>
+<svg id="poster" xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350"></svg>
+<script>
+"use strict";
+const NS = "http://www.w3.org/2000/svg";
+const W = 1080, H = 1350, M = 72;           // canvas and outer margin
+const S = 9;                                // the one shadow offset used everywhere
+const C = {
+  ground: "#FFF4E6", ink: "#151313", white: "#FFFFFF",
+  pink: "#FF8DB6", mint: "#62D9C3", lilac: "#C3B1FF", cobalt: "#2F4DF2", vermilion: "#FF5C3B",
+  match: "#FFE45E",                         // reserved: only for matches and the wordmark square
+};
+
+function el(tag, attrs = {}, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  (parent || svg).appendChild(e);
+  return e;
+}
+function rng(seed) {                        // mulberry32: deterministic confetti
+  return () => {
+    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const svg = document.getElementById("poster");
+const boxes = [];                           // named boxes for the overlap check
+function keep(name, node, kind, pad = 0) {
+  const b = node.getBoundingClientRect();   // the SVG sits at 0,0 at 1:1, so these are canvas units
+  const box = { name, kind, x: b.x - pad, y: b.y - pad, w: b.width + 2 * pad, h: b.height + 2 * pad };
+  boxes.push(box);
+  return box;
+}
+
+// A hard offset shadow: a flat ink silhouette of a group, drawn underneath it.
+function shadowed(id, parent) {
+  const holder = el("g", {}, parent);
+  el("use", { href: "#" + id, x: S, y: S, filter: "url(#silhouette)" }, holder);
+  const g = el("g", { id }, holder);
+  return g;
+}
+
+function defs() {
+  const d = el("defs");
+  const f = el("filter", { id: "silhouette", x: "-10%", y: "-10%", width: "120%", height: "120%" }, d);
+  el("feFlood", { "flood-color": C.ink }, f);
+  el("feComposite", { in2: "SourceAlpha", operator: "in" }, f);
+  const stripes = el("pattern", { id: "stripes", width: 16, height: 16, patternUnits: "userSpaceOnUse",
+    patternTransform: "rotate(45)" }, d);
+  el("rect", { width: 16, height: 16, fill: C.white }, stripes);
+  el("rect", { width: 7, height: 16, fill: C.ink }, stripes);
+  const dots = el("pattern", { id: "dots", width: 22, height: 22, patternUnits: "userSpaceOnUse" }, d);
+  el("circle", { cx: 11, cy: 11, r: 3.6, fill: C.ink }, dots);
+  return d;
+}
+
+// ---------------------------------------------------------------- seats
+// 200 seats in eight rows, seat counts proportional to each row's radius.
+function hemicycle(cx, cy, rIn, rOut, rows, total) {
+  const radii = Array.from({ length: rows }, (_, i) => rIn + (i * (rOut - rIn)) / (rows - 1));
+  const sum = radii.reduce((a, b) => a + b, 0);
+  const counts = radii.map((r) => Math.round((total * r) / sum));
+  let diff = total - counts.reduce((a, b) => a + b, 0);
+  for (let i = rows - 1; diff !== 0; i = (i - 1 + rows) % rows) { counts[i] += Math.sign(diff); diff -= Math.sign(diff); }
+  const seats = [];
+  radii.forEach((r, row) => {
+    const n = counts[row];
+    for (let k = 0; k < n; k++) {
+      const t = Math.PI - ((k + 0.5) * Math.PI) / n;
+      seats.push({ row, k, n, r, t, x: cx + r * Math.cos(t), y: cy - r * Math.sin(t) });
+    }
+  });
+  return seats;
+}
+
+const KINDS = ["disc", "square", "tri", "bar", "half", "diamond", "ring"];
+function glyph(parent, kind, x, y, angleDeg, s, fill, outline) {
+  const g = el("g", { transform: `translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${angleDeg.toFixed(2)})` }, parent);
+  const st = outline ? { stroke: C.ink, "stroke-width": 3.2, "stroke-linejoin": "round" } : {};
+  switch (kind) {
+    case "disc": el("circle", { r: s, fill, ...st }, g); break;
+    case "square": el("rect", { x: -s * 0.86, y: -s * 0.86, width: s * 1.72, height: s * 1.72, fill, ...st }, g); break;
+    case "tri": el("polygon", { points: `0,${-s * 1.05} ${s * 1.0},${s * 0.78} ${-s * 1.0},${s * 0.78}`, fill, ...st }, g); break;
+    case "bar": el("rect", { x: -s * 0.42, y: -s * 1.08, width: s * 0.84, height: s * 2.16, rx: s * 0.42, fill, ...st }, g); break;
+    case "half": el("path", { d: `M${-s},${s * 0.45} A${s},${s} 0 0 1 ${s},${s * 0.45} Z`, transform: `translate(0 ${-s * 0.2})`, fill, ...st }, g); break;
+    case "diamond": el("polygon", { points: `0,${-s * 1.12} ${s * 0.8},0 0,${s * 1.12} ${-s * 0.8},0`, fill, ...st }, g); break;
+    case "ring": el("circle", { r: s * 0.78, fill: "none", stroke: fill, "stroke-width": s * 0.46 }, g); break;
+    case "plus":
+      el("rect", { x: -s * 0.95, y: -s * 0.27, width: s * 1.9, height: s * 0.54, fill }, g);
+      el("rect", { x: -s * 0.27, y: -s * 0.95, width: s * 0.54, height: s * 1.9, fill }, g);
+      break;
+  }
+  return g;
+}
+
+function build() {
+  defs();
+  el("rect", { width: W, height: H, fill: C.ground });
+  const dust = el("g", { id: "dust" });       // filled last, painted first
+
+  // ------------------------------------------------------------ masthead
+  const mono = { "font-family": "Geist Mono", "font-size": 19, "letter-spacing": "0.16em", fill: C.ink };
+  const label = el("text", { x: M, y: 104, ...mono }); label.textContent = "STENOZÁZNAMY POSLANECKÉ SNĚMOVNY";
+  const since = el("text", { x: W - M, y: 104, "text-anchor": "end", ...mono }); since.textContent = "OD ROKU 2021";
+  keep("label", label, "text", 8); keep("since", since, "text", 8);
+
+  const mark = el("g");
+  const word = el("text", { x: 0, y: 0, "font-family": "Boldonse", "font-size": 100, fill: C.ink }, mark);
+  word.textContent = "ROZPRAVA";
+  // Fit the wordmark plus its square to the measure.
+  const square = 0.25;                     // square side as a share of the font size
+  const gap = 0.16;
+  const natural = word.getComputedTextLength();
+  const size = Math.floor((100 * (W - 2 * M - S)) / (natural + 100 * (gap + square)));
+  word.setAttribute("font-size", size);
+  const wb = word.getBBox();
+  const wordW = word.getComputedTextLength();
+  const top = 146;                         // desired cap top
+  const baseline = top - wb.y;             // getBBox y is negative ascent at y=0 baseline
+  mark.setAttribute("transform", `translate(${M} ${baseline.toFixed(1)})`);
+  // Colored offset shadow under the ink wordmark.
+  const shadowWord = word.cloneNode(true);
+  shadowWord.setAttribute("fill", C.pink);
+  shadowWord.setAttribute("x", S); shadowWord.setAttribute("y", S);
+  mark.insertBefore(shadowWord, word);
+  const sq = size * square;
+  el("rect", { x: wordW + size * gap + S, y: -sq + S, width: sq, height: sq, fill: C.ink }, mark);
+  el("rect", { x: wordW + size * gap, y: -sq, width: sq, height: sq, fill: C.match, stroke: C.ink, "stroke-width": 5 }, mark);
+  const markBox = keep("wordmark", mark, "text", 6);
+  const markBottom = markBox.y + markBox.h;
+
+  // ------------------------------------------------------------ chamber
+  const cx = W / 2, cy = 856, floorR = 410;
+  const floor = shadowed("floor");
+  el("path", { d: `M${cx - floorR},${cy + 26} L${cx - floorR},${cy} A${floorR},${floorR} 0 0 1 ${cx + floorR},${cy} L${cx + floorR},${cy + 26} Z`,
+    fill: C.lilac, stroke: C.ink, "stroke-width": 5, "stroke-linejoin": "round" }, floor);
+  keep("floor", floor, "art");
+
+  const seats = hemicycle(cx, cy - 4, 156, floorR - 40, 8, 200);
+  const pick = rng(20211021);              // first sitting of the 9th term: 21 October 2021
+  let prev = null;
+  for (const seat of seats) {
+    let kind;
+    do { kind = KINDS[Math.floor(pick() * KINDS.length)]; } while (kind === prev);
+    seat.kind = prev = kind;
+  }
+  // Matches: one per angular sector, at a random row, so they spread across the whole chamber.
+  const lens = { x: 0, y: 0, r: 112 };
+  const sectors = 15;
+  for (let i = 0; i < sectors; i++) {
+    const lo = Math.PI - ((i + 1) * Math.PI) / sectors, hi = Math.PI - (i * Math.PI) / sectors;
+    const pool = seats.filter((s) => s.t >= lo && s.t < hi);
+    pool[Math.floor(pick() * pool.length)].match = true;
+  }
+  // The magnifier rests over a match in the right half of the chamber.
+  const target = seats.filter((s) => s.match && s.t > 0.45 && s.t < 0.95 && s.row >= 3 && s.row <= 6)[0]
+              || seats.reduce((a, b) => (Math.abs(b.t - 0.7) < Math.abs(a.t - 0.7) ? b : a));
+  target.match = true;
+  target.kind = "disc";
+  lens.x = target.x + 10; lens.y = target.y + 6;
+
+  const seatSize = 10.2;
+  function drawSeats(parent) {
+    for (const s of seats) {
+      const angle = 90 - (s.t * 180) / Math.PI;
+      if (s.match) {
+        const kind = s.kind === "ring" ? "disc" : s.kind;
+        glyph(parent, kind, s.x, s.y, angle, seatSize * 1.08, C.match, true);
+      } else {
+        glyph(parent, s.kind, s.x, s.y, angle, seatSize, C.ink, false);
+      }
+    }
+  }
+  const seatLayer = el("g", { id: "seats" });
+  drawSeats(seatLayer);
+
+  // Lectern at the focus of the rows.
+  const lectern = shadowed("lectern");
+  el("path", { d: `M${cx - 50},${cy + 2} L${cx - 38},${cy - 58} L${cx + 38},${cy - 58} L${cx + 50},${cy + 2} Z`,
+    fill: "url(#stripes)", stroke: C.ink, "stroke-width": 5, "stroke-linejoin": "round" }, lectern);
+  el("rect", { x: cx - 62, y: cy - 76, width: 124, height: 20, rx: 4, fill: C.cobalt, stroke: C.ink, "stroke-width": 5 }, lectern);
+
+  // ------------------------------------------------------------ magnifier
+  // One solid object: a single disc-shaped shadow, then handle, glass and ring.
+  const mag = 1.85;
+  const handleAngle = 38 * Math.PI / 180;
+  const ringR = lens.r + 9, ringOuter = ringR + 15;
+  const magnifier = el("g", { id: "magnifier" });
+  el("circle", { cx: lens.x + S, cy: lens.y + S, r: ringOuter, fill: C.ink }, magnifier);
+  const hx = lens.x + Math.cos(handleAngle) * (lens.r + 6), hy = lens.y + Math.sin(handleAngle) * (lens.r + 6);
+  const turn = `translate(${hx.toFixed(1)} ${hy.toFixed(1)}) rotate(${(handleAngle * 180) / Math.PI})`;
+  const handle = shadowed("handle", magnifier);
+  el("rect", { x: 0, y: -25, width: 132, height: 50, rx: 25, fill: "url(#stripes)", stroke: C.ink, "stroke-width": 5, transform: turn }, handle);
+  el("rect", { x: -6, y: -30, width: 34, height: 60, rx: 6, fill: C.vermilion, stroke: C.ink, "stroke-width": 5, transform: turn }, handle);
+
+  const clip = el("clipPath", { id: "lens-clip" }, svg.querySelector("defs"));
+  el("circle", { cx: lens.x, cy: lens.y, r: lens.r }, clip);
+  const glass = el("g", { "clip-path": "url(#lens-clip)" }, magnifier);
+  el("circle", { cx: lens.x, cy: lens.y, r: lens.r, fill: C.lilac }, glass);
+  const zoomed = el("g", { transform: `translate(${lens.x} ${lens.y}) scale(${mag}) translate(${-lens.x} ${-lens.y})` }, glass);
+  drawSeats(zoomed);
+  el("circle", { cx: lens.x, cy: lens.y, r: lens.r, fill: C.white, opacity: 0.18 }, glass);
+  el("path", { d: `M${lens.x - lens.r * 0.62},${lens.y - lens.r * 0.18} A${lens.r * 0.66},${lens.r * 0.66} 0 0 1 ${lens.x - lens.r * 0.16},${lens.y - lens.r * 0.64}`,
+    fill: "none", stroke: C.white, "stroke-width": 11, "stroke-linecap": "round" }, glass);
+  el("circle", { cx: lens.x, cy: lens.y, r: ringR, fill: "none", stroke: C.ink, "stroke-width": 30 }, magnifier);
+  el("circle", { cx: lens.x, cy: lens.y, r: ringR, fill: "none", stroke: C.cobalt, "stroke-width": 19 }, magnifier);
+  // getBBox ignores clipping, so the lens box is set by hand.
+  boxes.push({ name: "lens", kind: "art", x: lens.x - ringOuter, y: lens.y - ringOuter, w: 2 * ringOuter + S, h: 2 * ringOuter + S });
+  keep("handle", handle.parentNode, "art");
+
+  // ------------------------------------------------------------ legend
+  const legendY = 942;
+  const legend = el("g");
+  const lt = { "font-family": "Geist Mono", "font-size": 18, "letter-spacing": "0.14em", fill: C.ink };
+  glyph(legend, "disc", 0, -6, 0, 8, C.ink, false);
+  const l1 = el("text", { x: 18, y: 0, ...lt }, legend); l1.textContent = "200 POSLANCŮ";
+  const l1w = l1.getComputedTextLength();
+  glyph(legend, "disc", 18 + l1w + 44, -6, 0, 8.6, C.match, true);
+  const l2 = el("text", { x: 18 + l1w + 62, y: 0, ...lt }, legend); l2.textContent = "SHODA S DOTAZEM";
+  const lb = legend.getBBox();
+  legend.setAttribute("transform", `translate(${(W - lb.width) / 2 - lb.x} ${legendY})`);
+  keep("legend", legend, "text", 8);
+
+  // ------------------------------------------------------------ tagline
+  const tag = el("g");
+  const big = { "font-family": "Outfit", "font-weight": 700, "font-size": 86, "letter-spacing": "-0.02em", fill: C.ink };
+  const tagSize = 86, line2Y = 1152;
+  const line1 = el("text", { x: M, y: line2Y - 94, ...big }, tag); line1.textContent = "Co ve Sněmovně";
+  const line2 = el("text", { x: M, y: line2Y, ...big }, tag); line2.textContent = "opravdu";
+  // Highlight behind "opravdu": the search-match yellow, as on the site.
+  const hw = line2.getComputedTextLength();
+  const line2b = el("text", { x: M + hw + 12 + S + 26, y: line2Y, ...big }, tag); line2b.textContent = "zaznělo";
+  const pad = 12, hTop = line2Y - 0.8 * tagSize, hBottom = line2Y + 0.19 * tagSize;
+  const hlBox = el("g");
+  tag.insertBefore(hlBox, line1);
+  el("rect", { x: M - pad + S, y: hTop + S, width: hw + 2 * pad, height: hBottom - hTop, fill: C.ink }, hlBox);
+  el("rect", { x: M - pad, y: hTop, width: hw + 2 * pad, height: hBottom - hTop, fill: C.match, stroke: C.ink, "stroke-width": 5 }, hlBox);
+  keep("tagline", tag, "text", 4);
+
+  const body = el("g");
+  const small = { "font-family": "Outfit", "font-weight": 400, "font-size": 30, fill: C.ink };
+  const b1 = el("text", { x: M, y: 1224, ...small }, body); b1.textContent = "Hledejte v projevech poslanců. Každý výsledek je doslovná";
+  const b2 = el("text", { x: M, y: 1262, ...small }, body); b2.textContent = "citace s odkazem na stenozáznam.";
+  keep("body-1", b1, "text"); keep("body-2", b2, "text");
+
+  const cta = el("g");
+  const ctaText = el("text", { x: 0, y: 0, "font-family": "Outfit", "font-weight": 700, "font-size": 27, fill: C.white }, cta);
+  ctaText.textContent = "odkaz v bio →";
+  const cw = ctaText.getComputedTextLength();
+  const pill = el("rect", { x: -26, y: -30, width: cw + 52, height: 44, rx: 22, fill: C.ink }, cta);
+  cta.insertBefore(pill, ctaText);
+  cta.setAttribute("transform", `translate(${(W - M - (cw + 26)).toFixed(1)} 1268)`);
+  keep("cta", cta, "text", 4);
+
+  // ------------------------------------------------------------ ornaments
+  const orn = [];
+  // Mint squiggle, upper left.
+  const sq1 = shadowed("squiggle");
+  let d = "M 86 474";
+  for (let i = 0; i < 5; i++) d += ` q 20 ${i % 2 ? 30 : -30} 40 0`;
+  el("path", { d, fill: "none", stroke: C.mint, "stroke-width": 17, "stroke-linecap": "round", "stroke-linejoin": "round" }, sq1);
+  orn.push(["squiggle", sq1]);
+  // Cobalt zigzag, upper right.
+  const zz = shadowed("zigzag");
+  let z = "M 818 458";
+  for (let i = 0; i < 6; i++) z += ` l 28 ${i % 2 ? -32 : 32}`;
+  el("path", { d: z, fill: "none", stroke: C.cobalt, "stroke-width": 15, "stroke-linecap": "round", "stroke-linejoin": "round" }, zz);
+  orn.push(["zigzag", zz]);
+  // Vermilion triangle, left.
+  const tri = shadowed("triangle");
+  el("polygon", { points: "64,584 160,552 136,652", fill: C.vermilion, stroke: C.ink, "stroke-width": 5, "stroke-linejoin": "round" }, tri);
+  orn.push(["triangle", tri]);
+  // Dotted pink half-disc, right.
+  const half = shadowed("half");
+  el("path", { d: "M 912 650 A 58 58 0 0 1 1028 650 Z", fill: C.pink, stroke: C.ink, "stroke-width": 5, transform: "rotate(-24 970 650)" }, half);
+  el("path", { d: "M 923 650 A 47 47 0 0 1 1017 650 Z", fill: "url(#dots)", transform: "rotate(-24 970 650)", opacity: 0.9 }, half);
+  orn.push(["half", half]);
+  for (const [name, node] of orn) keep(name, node.parentNode, "art", 6);
+  keep("lectern", lectern.parentNode, "art");
+  keep("seats", seatLayer, "art");
+
+  // ------------------------------------------------------------ confetti
+  // One deliberate cluster in the open field beside the tagline, placed by the
+  // golden angle: it looks thrown, but every piece has a seat.
+  const find = (n) => boxes.find((b) => b.name === n);
+  const tagBox = find("tagline"), legendBox = find("legend"), bodyBox = find("body-1");
+  const fx0 = tagBox.x + tagBox.w + 36, fx1 = W - M;
+  const fy0 = legendBox.y + legendBox.h + 20, fy1 = bodyBox.y - 14;
+  const fcx = (fx0 + fx1) / 2, fcy = (fy0 + fy1) / 2;
+  const fr = Math.min(fx1 - fx0, fy1 - fy0) / 2 - 10;
+  const confettiColors = [C.pink, C.mint, C.cobalt, C.vermilion, C.lilac, C.ink];
+  const confettiKinds = ["dash", "dot", "tri", "ring"];
+  const pieces = 34;
+  for (let n = 1; n <= pieces; n++) {
+    const t = (n * 137.508 * Math.PI) / 180, r = fr * Math.sqrt((n - 0.5) / pieces);
+    const x = fcx + r * Math.cos(t), y = fcy + r * Math.sin(t);
+    const color = confettiColors[n % confettiColors.length];
+    const kind = confettiKinds[n % confettiKinds.length];
+    const g = el("g", { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${((t * 180) / Math.PI + 90) % 360})` }, dust);
+    if (kind === "dash") el("rect", { x: -9, y: -2.8, width: 18, height: 5.6, rx: 2.8, fill: color }, g);
+    if (kind === "dot") el("circle", { r: 4.6, fill: color }, g);
+    if (kind === "tri") el("polygon", { points: "0,-6.8 6.2,4.6 -6.2,4.6", fill: color }, g);
+    if (kind === "ring") el("circle", { r: 5.4, fill: "none", stroke: color, "stroke-width": 2.6 }, g);
+  }
+  keep("confetti", dust, "art");
+
+  // ------------------------------------------------------------ check
+  const problems = [];
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i], b = boxes[j];
+      if (a.kind !== "text" && b.kind !== "text") continue;
+      const hit = a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+      if (hit) problems.push(`${a.name} overlaps ${b.name}`);
+    }
+    const a = boxes[i];
+    if (a.x < 20 || a.y < 20 || a.x + a.w > W - 20 || a.y + a.h > H - 20) problems.push(`${a.name} is outside the safe area`);
+  }
+  window.__report = { problems, boxes };
+}
+
+(async () => {
+  await Promise.all([
+    document.fonts.load('400 100px "Boldonse"', "ROZPRAVA"),
+    document.fonts.load('700 90px "Outfit"', "Co ve Sněmovně opravdu zaznělo"),
+    document.fonts.load('400 30px "Outfit"', "Hledejte"),
+    document.fonts.load('400 19px "Geist Mono"', "STENOZÁZNAMY"),
+  ]);
+  build();
+  window.__ready = true;
+})().catch((e) => { window.__failed = String((e && e.stack) || e); });
+</script>
+</body>
+</html>
