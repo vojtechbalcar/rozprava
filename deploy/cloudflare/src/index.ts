@@ -5,7 +5,8 @@
 // tags their word forms and embeds them (`python -m rozprava.ingest update`).
 // Both live in the EU jurisdiction, near the Neon database in Frankfurt. The
 // Worker limits how often one visitor may request summaries and searches, which
-// cost money (Claude) or free tokens (Voyage).
+// cost money (Claude) or free tokens (Voyage), and whole transcript days, which
+// read the most from the database.
 import { DurableObject } from "cloudflare:workers";
 
 const PORT = 8080;
@@ -255,9 +256,11 @@ export default {
 		}
 		const visitor = request.headers.get("cf-connecting-ip") ?? "unknown";
 		const summary = path === "/api/shrnuti";
+		// A whole transcript day (?zobrazeni=den) reads up to ~130 pages at once.
+		const wholeDay = path.startsWith("/prepis/") && url.searchParams.get("zobrazeni") === "den";
 		const limiter = summary
 			? env.SUMMARY_LIMITER
-			: path === "/hledat" || path.startsWith("/api/")
+			: path === "/hledat" || path.startsWith("/api/") || wholeDay
 				? env.SEARCH_LIMITER
 				: undefined;
 		if (limiter && !(await limiter.limit({ key: visitor })).success) {

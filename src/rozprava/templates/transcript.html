@@ -1,20 +1,98 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui %}
-{% block title %}{{ t.sitting }}. schůze, s. {{ t.page }} · Rozprava{% endblock %}
+{% set whole_day = t.mode is defined and t.mode == 'day' %}
+{% block title %}{{ t.sitting }}. schůze, {% if whole_day %}{{ t.date|cz_date if t.date else 'celý den' }}{% else %}s. {{ t.page }}{% endif %} · Rozprava{% endblock %}
 
 {% macro page_link(number) -%}
 {{ link('transcript', term=t.term, sitting=t.sitting, page=number) }}
 {%- endmacro %}
 
+{% macro day_link(number) -%}
+{{ link('transcript', term=t.term, sitting=t.sitting, page=number, zobrazeni='den') }}
+{%- endmacro %}
+
+{# Page by page (the default) or the whole sitting day in one piece (?zobrazeni=den) #}
+{% macro view_toggle() -%}
+{% if live and (whole_day or t.day) %}
+<nav class="segmented reader__view" aria-label="Zobrazení přepisu">
+  <a href="{{ page_link(t.page) }}"{% if not whole_day %} aria-current="page"{% endif %}>Po stranách</a>
+  <a href="{{ day_link(t.page) }}#strana-{{ t.page }}"{% if whole_day %} aria-current="page"{% endif %}>Celý den</a>
+</nav>
+{% endif %}
+{%- endmacro %}
+
+{# Speeches, headings and notes of one page; `pg` is that page (the reader itself on a
+   single page). In the whole day a speech carried over a page break keeps its header
+   but not its anchor, which stays where the speech starts. #}
+{% macro speech_items(items, pg) -%}
+{% for sp in items %}
+{% if sp.kind is defined and sp.kind != 'speech' %}
+{% for p in sp.paras %}<p class="{{ 'label reader__heading' if sp.kind == 'heading' else 'meta reader__note' }}">{{ p.text|nbsp }}</p>{% endfor %}
+{% else %}
+{% set sw = swatches.get(sp.speaker.party) %}
+{% set slug = sp.catalog|catalog_slug %}
+{% set carried = sp.carried is defined and sp.carried %}
+<section class="speech{% if sp.chair %} speech--chair{% endif %}"{% if not carried %} id="{{ sp.anchor }}"{% endif %} aria-label="{{ sp.speaker.name }}"
+  data-speaker="{{ sp.speaker.name }}" data-party="{{ sp.speaker.party or '' }}" data-catalog="{{ sp.catalog|catalog }}" data-date="{{ t.date }}" data-page="{{ pg.page }}" data-sitting="{{ t.sitting }}" data-status="{{ pg.status or '' }}" data-source-url="{{ pg.psp_url }}"{% if sp.revision is defined %} data-revision="{{ sp.revision }}"{% endif %}
+  {% if not sp.chair and sw and sw.css %}style="--rail: {{ sw.css }}"{% endif %}>
+  <p class="speech__who">
+    {% if sp.speaker.slug %}<a class="speech__name" href="{{ link('mp', slug=sp.speaker.slug, obdobi=t.term) }}">{{ sp.speaker.name }}</a>{% else %}<span class="speech__name">{{ sp.speaker.name }}</span>{% endif %}{{ ui.party_pill(sp.speaker.party) }}
+    {%- if sp.chair %}<span class="speech__role">{% if sp.speaker.role %}{{ sp.speaker.role }}, {% endif %}řídí schůzi</span>{% elif sp.speaker.role %}<span class="speech__role">{{ sp.speaker.role|nbsp }}</span>{% endif %}
+    <span class="speech__catalog">{{ ui.catalog_number(sp.catalog, link('speech', catalog=sp.catalog_slug, verze=sp.revision) if sp.catalog_slug is defined else None) }}</span>
+  </p>
+  {% if sp.incomplete is defined and sp.incomplete %}<p class="meta speech__note">Začátek projevu v&nbsp;načtených stranách chybí.</p>
+  {% elif carried %}<p class="meta speech__note">Pokračování projevu ze <a href="#{{ sp.anchor }}">s.&nbsp;{{ sp.continued_from }}</a></p>
+  {% elif sp.continued_from %}<p class="meta speech__note">Pokračování projevu ze <a href="{{ page_link(sp.continued_from) }}#{{ sp.anchor }}">s.&nbsp;{{ sp.continued_from }}</a></p>{% endif %}
+  {% for p in sp.paras %}
+    {% set pid = 'p-' ~ slug ~ '-' ~ (p.n if p.n is defined else loop.index) %}
+    {% if p.mark is defined %}
+    <p class="label passage-label" id="pasaz">Hledaná pasáž · <a href="{{ link('search') }}#v1">výsledek [1]</a></p>
+    <div class="para" id="{{ pid }}"><a class="permalink" href="#{{ pid }}" aria-label="Odkaz na odstavec">#</a><p class="speech__text">{{ p.before|nbsp }}<mark class="passage">{{ p.mark|nbsp }}</mark>{{ p.after|nbsp }}</p></div>
+    {% else %}
+    <div class="para" id="{{ pid }}"><a class="permalink" href="#{{ pid }}" aria-label="Odkaz na odstavec">#</a><p class="speech__text"{% if live %} data-quote-source="{{ pid|replace('p-', 'paragraph-', 1) }}" data-citation-url="{{ link('transcript', term=t.term, sitting=t.sitting, page=pg.page, revize=pg.revision, anchor=pid) }}"{% endif %}>{{ p.text|nbsp }}</p></div>
+    {% endif %}
+  {% endfor %}
+</section>
+{% endif %}
+{% endfor %}
+{%- endmacro %}
+
 {% block content %}
 <div class="subhead">
   <div class="wrap subhead__inner">
+    {% if whole_day %}
+    <p class="meta">{{ t.sitting }}.&nbsp;schůze{% if t.date %}{{ ui.sep() }}<time datetime="{{ t.date }}">{{ t.date|cz_date }}</time>{% endif %}{% if t.time %}{{ ui.sep() }}od&nbsp;{{ t.time|replace('.', ':') }}{% endif %}{{ ui.sep() }}celý den, s.&nbsp;{{ t.first_page }}–{{ t.last_page }}</p>
+    {% else %}
     <p class="meta">{{ t.sitting }}.&nbsp;schůze{% if t.date %}{{ ui.sep() }}<time datetime="{{ t.date }}">{{ t.date|cz_date }}</time>{% endif %}{% if t.time %}{{ ui.sep() }}od&nbsp;{{ t.time|replace('.', ':') }}{% endif %}{{ ui.sep() }}s.&nbsp;{{ t.page }}{% if ui.auth_status(t.status) %}{{ ui.sep() }}{{ ui.auth_status(t.status) }}{% endif %}</p>
+    {% endif %}
     <a class="subhead__source" href="{{ t.psp_url }}">Originál na psp.cz <span aria-hidden="true">↗</span></a>
   </div>
 </div>
 
 <div class="wrap grid reader-page">
+  {% if whole_day %}
+  <article class="reader reader--day" lang="cs" data-reader{% if t.prev_day %} data-prev="{{ day_link(t.prev_day) }}"{% endif %}{% if t.next_day %} data-next="{{ day_link(t.next_day) }}"{% endif %}>
+    <header class="reader__head">
+      <p class="label">{{ t.term }}.&nbsp;volební období · {{ t.sitting }}.&nbsp;schůze · celý jednací den</p>
+      <h1 class="reader__title">{{ t.date|cz_date_long(weekday=True) if t.date else 'Jednací den' }}</h1>
+      <p class="meta">{{ t.pages|length|count('strana', 'strany', 'stran') }} přepisu v&nbsp;jednom kuse, s.&nbsp;{{ t.first_page }}–{{ t.last_page }}.{% if t.imported_pages < t.pages|length %} Načteno {{ t.imported_pages }} z&nbsp;{{ t.pages|length }}; chybějící strany jsou vyznačené.{% endif %}</p>
+      {{ view_toggle() }}
+      <nav class="pager" aria-label="Jednací dny schůze">
+        {% if t.prev_day %}<a href="{{ day_link(t.prev_day) }}" rel="prev"><span aria-hidden="true">←</span> Předchozí den</a>{% else %}<span class="meta">První den schůze</span>{% endif %}
+        {% if t.next_day %}<a href="{{ day_link(t.next_day) }}" rel="next">Další den <span aria-hidden="true">→</span></a>{% else %}<span class="meta">Poslední den schůze</span>{% endif %}
+      </nav>
+      <p class="meta reader__keys">Klávesy <kbd class="kbd">[</kbd> a <kbd class="kbd">]</kbd> přecházejí mezi dny. V&nbsp;celém dni hledáte přes <kbd class="kbd">Ctrl</kbd>+<kbd class="kbd">F</kbd> (<kbd class="kbd">⌘</kbd>+<kbd class="kbd">F</kbd>). Označte text a&nbsp;můžete ho citovat.</p>
+    </header>
+
+    {% for pg in t.pages %}
+    <p class="page-break meta" id="strana-{{ pg.page }}"><a href="{{ page_link(pg.page) }}">s.&nbsp;{{ pg.page }}</a>{% if pg.time %}{{ ui.sep() }}od&nbsp;{{ pg.time|replace('.', ':') }}{% endif %}{% if ui.auth_status(pg.status) %}{{ ui.sep() }}{{ ui.auth_status(pg.status) }}{% endif %}{{ ui.sep() }}<a href="{{ pg.psp_url }}">psp.cz <span aria-hidden="true">↗</span></a></p>
+    {% if pg.state %}
+    <p class="notice reader__gap">{{ pg.state_text|nbsp }}{% if pg.state == 'unavailable' and pg.unavailable_reason %} {{ pg.unavailable_reason }}{% endif %} <a href="{{ pg.psp_url }}">Otevřít stranu na psp.cz <span aria-hidden="true">↗</span></a></p>
+    {% endif %}
+    {{ speech_items(pg.speeches, pg) }}
+    {% endfor %}
+  </article>
+  {% else %}
   <article class="reader" lang="cs" data-reader{% if t.prev_page %} data-prev="{{ page_link(t.prev_page) }}"{% endif %}{% if t.next_page %} data-next="{{ page_link(t.next_page) }}"{% endif %}>
     <header class="reader__head">
       <p class="label">{{ t.term }}.&nbsp;volební období · {{ t.sitting }}.&nbsp;schůze{% if t.agenda and t.agenda.number %} · bod {{ t.agenda.number }}{% endif %}</p>
@@ -29,6 +107,7 @@
       <h1 class="reader__title">Strana {{ t.page }}</h1>
       <p class="meta"><span class="label label--gap">Bod neuveden</span> Bod pořadu u&nbsp;této strany v&nbsp;datech Sněmovny chybí.</p>
       {% endif %}
+      {% if not t.pinned %}{{ view_toggle() }}{% endif %}
       <nav class="pager" aria-label="Strany přepisu">
         {% if t.prev_page %}<a href="{{ page_link(t.prev_page) }}" rel="prev"><span aria-hidden="true">←</span> s.&nbsp;{{ t.prev_page }}</a>{% else %}<span class="meta">Začátek schůze</span>{% endif %}
         {% if t.date %}<span class="meta">{{ t.date|cz_date_long(weekday=True) }}</span>{% endif %}
@@ -48,43 +127,17 @@
     </section>
     {% endif %}
 
-    {% for sp in t.speeches %}
-    {% if sp.kind is defined and sp.kind != 'speech' %}
-    {% for p in sp.paras %}<p class="{{ 'label reader__heading' if sp.kind == 'heading' else 'meta reader__note' }}">{{ p.text|nbsp }}</p>{% endfor %}
-    {% else %}
-    {% set sw = swatches.get(sp.speaker.party) %}
-    {% set slug = sp.catalog|catalog_slug %}
-    <section class="speech{% if sp.chair %} speech--chair{% endif %}" id="{{ sp.anchor }}" aria-label="{{ sp.speaker.name }}"
-      data-speaker="{{ sp.speaker.name }}" data-party="{{ sp.speaker.party or '' }}" data-catalog="{{ sp.catalog|catalog }}" data-date="{{ t.date }}" data-page="{{ t.page }}" data-sitting="{{ t.sitting }}" data-status="{{ t.status or '' }}" data-source-url="{{ t.psp_url }}"{% if sp.revision is defined %} data-revision="{{ sp.revision }}"{% endif %}
-      {% if not sp.chair and sw and sw.css %}style="--rail: {{ sw.css }}"{% endif %}>
-      <p class="speech__who">
-        {% if sp.speaker.slug %}<a class="speech__name" href="{{ link('mp', slug=sp.speaker.slug, obdobi=t.term) }}">{{ sp.speaker.name }}</a>{% else %}<span class="speech__name">{{ sp.speaker.name }}</span>{% endif %}{{ ui.party_pill(sp.speaker.party) }}
-        {%- if sp.chair %}<span class="speech__role">{% if sp.speaker.role %}{{ sp.speaker.role }}, {% endif %}řídí schůzi</span>{% elif sp.speaker.role %}<span class="speech__role">{{ sp.speaker.role|nbsp }}</span>{% endif %}
-        <span class="speech__catalog">{{ ui.catalog_number(sp.catalog, link('speech', catalog=sp.catalog_slug, verze=sp.revision) if sp.catalog_slug is defined else None) }}</span>
-      </p>
-      {% if sp.incomplete is defined and sp.incomplete %}<p class="meta speech__note">Začátek projevu v&nbsp;načtených stranách chybí.</p>
-      {% elif sp.continued_from %}<p class="meta speech__note">Pokračování projevu ze <a href="{{ page_link(sp.continued_from) }}#{{ sp.anchor }}">s.&nbsp;{{ sp.continued_from }}</a></p>{% endif %}
-      {% for p in sp.paras %}
-        {% set pid = 'p-' ~ slug ~ '-' ~ (p.n if p.n is defined else loop.index) %}
-        {% if p.mark is defined %}
-        <p class="label passage-label" id="pasaz">Hledaná pasáž · <a href="{{ link('search') }}#v1">výsledek [1]</a></p>
-        <div class="para" id="{{ pid }}"><a class="permalink" href="#{{ pid }}" aria-label="Odkaz na odstavec">#</a><p class="speech__text">{{ p.before|nbsp }}<mark class="passage">{{ p.mark|nbsp }}</mark>{{ p.after|nbsp }}</p></div>
-        {% else %}
-        <div class="para" id="{{ pid }}"><a class="permalink" href="#{{ pid }}" aria-label="Odkaz na odstavec">#</a><p class="speech__text"{% if live %} data-quote-source="{{ pid|replace('p-', 'paragraph-', 1) }}" data-citation-url="{{ link('transcript', term=t.term, sitting=t.sitting, page=t.page, revize=t.revision, anchor=pid) }}"{% endif %}>{{ p.text|nbsp }}</p></div>
-        {% endif %}
-      {% endfor %}
-    </section>
-    {% endif %}
-    {% endfor %}
+    {{ speech_items(t.speeches, t) }}
 
     {% if t.continues and t.next_page %}
     <p class="reader__continues">Projev pokračuje na další straně. <a href="{{ page_link(t.next_page) }}">Číst dál na s.&nbsp;{{ t.next_page }} <span aria-hidden="true">→</span></a></p>
     {% endif %}
   </article>
+  {% endif %}
 
   <aside class="reader-aside">
     <a class="back" href="{{ back if back is defined and back else link('search') }}"><span aria-hidden="true">←</span> Zpět na výsledky</a>
-    {% if t.speeches %}
+    {% if not whole_day and t.speeches %}
     <nav aria-labelledby="toc-title">
       <h2 class="label" id="toc-title">Na této straně</h2>
       <ol class="toc">
@@ -101,13 +154,13 @@
       <div class="minimap__track{% if t.day.speeches|length > 80 %} minimap__track--dense{% endif %}" role="list" aria-label="Projevy dne {{ t.day.date|cz_date }}">
         {% for s in t.day.speeches %}
         {% set sw = swatches.get(s.party) %}
-        <a class="minimap__seg{% if s.chair %} minimap__seg--chair{% endif %}{% if s.on_page %} minimap__seg--here{% endif %}" role="listitem"
-           href="{{ link('transcript', term=t.term, sitting=t.sitting, page=s.page, anchor=s.anchor) }}"
+        <a class="minimap__seg{% if s.chair %} minimap__seg--chair{% endif %}{% if s.on_page and not whole_day %} minimap__seg--here{% endif %}" role="listitem"
+           href="{{ '#' ~ s.anchor if whole_day else link('transcript', term=t.term, sitting=t.sitting, page=s.page, anchor=s.anchor) }}"
            style="flex-grow: {{ s.words }};{% if not s.chair and sw and sw.css %} --seg: {{ sw.css }};{% endif %}"
            data-tip="{{ s.name }} · s.&nbsp;{{ s.page }} · {{ s.words|count('slovo', 'slova', 'slov') }}" aria-label="{{ s.name }}, strana {{ s.page }}"></a>
         {% endfor %}
       </div>
-      <p class="meta">Výška podle počtu slov. Orámováno: tato strana.{% if t.day.imported_pages is defined and t.day.imported_pages < t.day.pages %} Načteno {{ t.day.imported_pages }} z&nbsp;{{ t.day.pages }} stran dne.{% endif %}</p>
+      <p class="meta">Výška podle počtu slov.{% if not whole_day %} Orámováno: tato strana.{% endif %}{% if t.day.imported_pages is defined and t.day.imported_pages < t.day.pages %} Načteno {{ t.day.imported_pages }} z&nbsp;{{ t.day.pages }} stran dne.{% endif %}</p>
     </div>
     {% endif %}
   </aside>

@@ -528,7 +528,13 @@ def search_page(request: Request, db: DB) -> Response:
 @app.get("/prepis/{term}/{sitting}/{page}")
 def transcript_page(request: Request, term: int, sitting: int, page: int, db: DB) -> Response:
     revision = optional_int(request, "revize")
-    view = transcripts.reader(db, term, sitting, page, revision)
+    # ?zobrazeni=den reads the page's whole sitting day in one piece; a pinned
+    # historical version (revize) and a page outside any sitting day stay page by page.
+    view = None
+    if request.query_params.get("zobrazeni") == "den" and revision is None:
+        view = transcripts.day_reader(db, term, sitting, page)
+    if view is None:
+        view = transcripts.reader(db, term, sitting, page, revision)
     if view is None:
         raise not_found()
     back = safe_back(request.query_params.get("zpet"), lambda: link("search"))
