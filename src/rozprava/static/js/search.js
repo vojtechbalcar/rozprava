@@ -13,6 +13,9 @@
   let params = new URLSearchParams(location.search), pop = null, opener = null;
   if (page && !params.has("q")) params.set("q", page.dataset.query);
   const values = key => params.getAll(key);
+  // Sitting filters read "10-34" or "10-5..12": the term, then one sitting or a range.
+  const sittingRange = v => { const m = /^(\d+)-(\d+)(?:\.\.(\d+))?$/.exec(v); return m && [m[1], +m[2], +(m[3] || m[2])]; };
+  const sittingLabel = v => { const r = sittingRange(v); return r ? `${r[1] === r[2] ? `${r[1]}.` : `${r[1]}.–${r[2]}.`} (${r[0]}. obd.)` : v; };
   const updateURL = () => {
     if (live) {
       params.delete("stranka");
@@ -45,6 +48,7 @@
       const key = b.dataset.filter;
       const chosen = key === "datum" ? [params.get("od"), params.get("do")].filter(Boolean) : values(key);
       const label = chosen.map(v => {
+        if (key === "schuze") return sittingLabel(v);
         const option = (options[key] || []).find(o => (o.value || o) === v);
         return option?.label || v;
       }).join(key === "datum" ? " – " : ", ");
@@ -64,6 +68,7 @@
         (!values("klub").length || values("klub").includes(d.party)) &&
         (!values("poslanec").length || values("poslanec").includes(d.speaker)) &&
         (!values("tisk").length || values("tisk").includes(d.bill)) &&
+        (!values("schuze").length || values("schuze").some(v => { const r = sittingRange(v); return r && r[0] === d.term && +d.sitting >= r[1] && +d.sitting <= r[2]; })) &&
         (!params.get("od") || d.date >= params.get("od")) &&
         (!params.get("do") || d.date <= params.get("do")) && words.every(w => fold(d.search).includes(w));
       o.closest("li").hidden = !match;
@@ -138,6 +143,43 @@
           }
         }, 180);
       });
+    } else if (key === "schuze") {
+      const chosen = document.createElement("div"); chosen.className = "filter-pop__list";
+      values("schuze").forEach(value => {
+        const label = document.createElement("label"), check = document.createElement("input");
+        check.type = "checkbox"; check.checked = true;
+        check.addEventListener("change", () => toggle("schuze", value));
+        label.append(check, document.createTextNode(sittingLabel(value))); chosen.append(label);
+      });
+      const form = document.createElement("form");
+      form.className = "filter-pop__dates";
+      const termField = document.createElement("label");
+      termField.textContent = "Volební období";
+      const term = document.createElement("select"); term.name = "obdobi";
+      (options.obdobi || []).forEach(o => term.append(new Option(o.label, o.value)));
+      term.value = values("obdobi").at(-1) || (options.obdobi || []).at(-1)?.value || "";
+      termField.append(term); form.append(termField);
+      for (const [name, label] of [["od", "Od schůze"], ["do", "Do schůze (nepovinné)"]]) {
+        const field = document.createElement("label");
+        field.textContent = label;
+        const input = document.createElement("input");
+        input.type = "number"; input.name = name; input.min = "1"; input.max = "9999"; input.inputMode = "numeric";
+        input.required = name === "od";
+        field.append(input); form.append(field);
+      }
+      const submit = document.createElement("button");
+      submit.className = "btn btn--primary"; submit.textContent = "Přidat schůze";
+      form.append(submit);
+      form.addEventListener("submit", e => {
+        e.preventDefault();
+        if (!form.reportValidity()) return;
+        const from = +form.elements.od.value, to = +form.elements.do.value || from;
+        const value = `${term.value}-${Math.min(from, to)}${from === to ? "" : `..${Math.max(from, to)}`}`;
+        if (!values("schuze").includes(value)) params.append("schuze", value);
+        updateURL(); close(); b.focus();
+      });
+      if (values("schuze").length) pop.append(chosen);
+      pop.append(form);
     } else if (key === "datum") {
       const form = document.createElement("form");
       form.className = "filter-pop__dates";

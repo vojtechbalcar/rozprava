@@ -64,7 +64,7 @@
 {%- set shown = c.text|clip(limit) if limit else c.text %}
 {%- set cut_start = c.lead and c.text[:1].islower() %}
 {%- set cut_end = shown|length < c.text|length or (c.trail and c.text[-1:] not in '.!?…') %}
-<article class="obj{% if size == 'quote-l' %} obj--featured{% endif %}"{% if number %} id="v{{ number }}"{% endif %} data-date="{{ c.date }}" data-party="{{ c.speaker.party or '' }}" data-speaker="{{ c.speaker.name }}" data-term="{{ c.term }}" data-bill="{{ c.agenda.tisk if c.agenda else '' }}" data-search="{{ c.text }} {{ c.speaker.name }} {{ c.agenda.short if c.agenda else '' }}">
+<article class="obj{% if size == 'quote-l' %} obj--featured{% endif %}"{% if number %} id="v{{ number }}"{% endif %} data-date="{{ c.date }}" data-party="{{ c.speaker.party or '' }}" data-speaker="{{ c.speaker.name }}" data-term="{{ c.term }}" data-sitting="{{ c.sitting }}" data-bill="{{ c.agenda.tisk if c.agenda else '' }}" data-search="{{ c.text }} {{ c.speaker.name }} {{ c.agenda.short if c.agenda else '' }}">
   <div class="obj__top">
     {{ catalog_number(c.catalog, link('speech', catalog=c.catalog_slug, verze=c.revision) if c.catalog_slug is defined else c.psp_url) }}
     {%- if eyebrow %}<span class="label">{{ eyebrow }}</span>{% endif %}
@@ -107,7 +107,7 @@
 
 {% macro filter_chips(active={}) -%}
 <div class="chips" role="group" aria-label="Filtry" data-search-filters>
-  {% for key, label in [('obdobi', 'Volební období'), ('poslanec', 'Řečník'), ('klub', 'Poslanecký klub'), ('tisk', 'Bod/tisk'), ('datum', 'Datum')] %}
+  {% for key, label in [('obdobi', 'Volební období'), ('poslanec', 'Řečník'), ('klub', 'Poslanecký klub'), ('tisk', 'Bod/tisk'), ('schuze', 'Schůze'), ('datum', 'Datum')] %}
   <span class="filter-chip"><button class="chip" type="button" data-filter="{{ key }}" data-label="{{ label }}" aria-haspopup="dialog" aria-expanded="false">{{ label }}{{ icon('chevron', 14) }}</button><button class="chip__x" type="button" data-filter-clear="{{ key }}" aria-label="Zrušit filtr {{ label }}" hidden>{{ icon('x', 14) }}</button></span>
   {% endfor %}
 </div>

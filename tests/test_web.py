@@ -60,6 +60,40 @@ def test_reader_shows_stored_text_attribution_and_neighbours(client: TestClient)
     assert "Pokračování projevu ze" in text  # Richterová's speech from 642
 
 
+def test_whole_day_reads_every_page_of_the_day_in_one_piece(client: TestClient):
+    page = client.get("/prepis/10/34/644").text
+    assert 'href="/prepis/10/34/644?zobrazeni=den#strana-644"' in page  # optional toggle
+    assert "reader--day" not in page  # page by page stays the default
+
+    response = client.get("/prepis/10/34/644?zobrazeni=den")
+    assert response.status_code == 200
+    html = response.text
+    text = visible(html)
+    markers = [int(n) for n in re.findall(r'id="strana-(\d+)"', html)]
+    assert markers == sorted(markers) and 642 in markers and 644 in markers and 648 in markers
+    assert "Ve třetím pilíři máme dnes 3,9 milionu osob" in text  # from 644
+    assert "Strana není na psp.cz dostupná." in text  # 645 is a marked gap, not skipped
+    # Richterová's speech runs from 642 over two page breaks: one anchor, read on in place.
+    assert html.count('id="s-10-034-0642-2"') == 1
+    assert 'Pokračování projevu ze <a href="#s-10-034-0642-2"' in html
+    ids = re.findall(r'\bid="([^"]+)"', html)
+    assert len(ids) == len(set(ids))
+    # Quotes and citations still name the page each paragraph is on.
+    assert re.search(r'data-page="644"[^>]*>\s*<p class="speech__who">', html)
+    assert re.search(r'data-citation-url="/prepis/10/34/644\?revize=\d+#p-10-034-0644-2-', html)
+    assert 'href="/prepis/10/34/644" aria-current' not in html
+    assert '<a href="/prepis/10/34/644">Po stranách</a>' in html
+
+
+def test_whole_day_falls_back_to_the_page_for_pinned_versions(client: TestClient):
+    page = client.get("/prepis/10/34/644").text
+    revision = re.search(r'data-citation-url="/prepis/10/34/644\?revize=(\d+)', page)
+    assert revision
+    pinned = client.get(f"/prepis/10/34/644?revize={revision.group(1)}&zobrazeni=den")
+    assert pinned.status_code == 200 and "reader--day" not in pinned.text
+    assert client.get("/prepis/10/34/999?zobrazeni=den").status_code == 404
+
+
 def test_pending_and_unavailable_pages_say_so(client: TestClient):
     response = client.get("/prepis/10/34/645")  # 404 at the source in the fixture run
     assert response.status_code == 200
@@ -147,6 +181,10 @@ def test_home_directory_profiles_and_sittings_use_real_data(client: TestClient):
     assert 'href="/prepis/9/50/' in sessions.text
     sitting = client.get("/schuze/10/34")
     assert sitting.status_code == 200 and '<details class="session" open>' in sitting.text
+    assert 'href="/hledat?schuze=10-34"' in sitting.text
+    search = client.get("/hledat", params={"schuze": ["10-34", "10-1..2"]})
+    assert "Schůze: 34. (10. obd.)" in visible(search.text)
+    assert "Schůze: 1.–2. (10. obd.)" in visible(search.text)
     assert "neúplnými přepisy" in visible(sitting.text)
 
 

@@ -5,7 +5,8 @@
 // tags their word forms and embeds them (`python -m rozprava.ingest update`).
 // Both live in the EU jurisdiction, near the Neon database in Frankfurt. The
 // Worker limits how often one visitor may request summaries and searches, which
-// cost money (Claude) or free tokens (Voyage).
+// cost money (Claude) or free tokens (Voyage), and whole transcript days, which
+// read the most from the database.
 import { DurableObject } from "cloudflare:workers";
 
 const PORT = 8080;
@@ -66,12 +67,23 @@ export class Web extends DurableObject<Env> {
 	private starting: Promise<void> | undefined;
 	private ready = false;
 	private image: string | undefined; // the image the running container started from
+	private configuration: string | undefined;
+	private desiredConfiguration = "";
 
 	constructor(ctx: DurableObjectState, env: Env) {
 		super(ctx, env);
 		const container = ctx.container!;
 		void ctx.blockConcurrencyWhile(async () => {
 			this.image = await ctx.storage.get<string>("image");
+			this.configuration = await ctx.storage.get<string>("configuration");
+			// Store only a digest; credentials remain in Worker secrets.
+			const digest = await crypto.subtle.digest(
+				"SHA-256",
+				new TextEncoder().encode(JSON.stringify(appEnv(env))),
+			);
+			this.desiredConfiguration = Array.from(new Uint8Array(digest), (byte) =>
+				byte.toString(16).padStart(2, "0"),
+			).join("");
 			if (container.running) {
 				// After a deploy or restart the Durable Object forgets its timeout.
 				await container.setInactivityTimeout(WEB_IDLE_MS);
@@ -81,7 +93,10 @@ export class Web extends DurableObject<Env> {
 
 	async fetch(request: Request): Promise<Response> {
 		const container = this.ctx.container!;
-		if (!this.ready || !container.running || this.image !== container.images.base) {
+		if (
+			!this.ready || !container.running || this.image !== container.images.base ||
+			this.configuration !== this.desiredConfiguration
+		) {
 			// Concurrent requests share one start and readiness check.
 			this.starting ??= this.start().finally(() => {
 				this.starting = undefined;
@@ -99,18 +114,23 @@ export class Web extends DurableObject<Env> {
 
 	private async start(): Promise<void> {
 		const container = this.ctx.container!;
-		if (container.running && this.image !== container.images.base) {
-			// A deploy brought a new image; a busy container would otherwise never be
-			// replaced. Requests already inside it finish; new ones wait for the start.
+		if (
+			container.running &&
+			(this.image !== container.images.base || this.configuration !== this.desiredConfiguration)
+		) {
+			// Replace the container when its image or environment changes.
+			// Requests already inside it finish; new ones wait for the start.
 			this.ready = false;
-			await stop(container, SIGTERM, "Replaced by a newly deployed image");
+			console.log("Restarting web container for updated image or configuration.");
+			await stop(container, SIGTERM, "Replaced by updated image or configuration");
 		}
 		if (!container.running) {
 			this.ready = false;
 			const image = container.images.base;
 			container.start({ image, instance: "basic", enableInternet: true, env: appEnv(this.env) });
 			this.image = image;
-			await this.ctx.storage.put("image", image);
+			this.configuration = this.desiredConfiguration;
+			await this.ctx.storage.put({ image, configuration: this.configuration });
 			container.monitor().finally(() => {
 				this.ready = false;
 			});
@@ -236,9 +256,11 @@ export default {
 		}
 		const visitor = request.headers.get("cf-connecting-ip") ?? "unknown";
 		const summary = path === "/api/shrnuti";
+		// A whole transcript day (?zobrazeni=den) reads up to ~130 pages at once.
+		const wholeDay = path.startsWith("/prepis/") && url.searchParams.get("zobrazeni") === "den";
 		const limiter = summary
 			? env.SUMMARY_LIMITER
-			: path === "/hledat" || path.startsWith("/api/")
+			: path === "/hledat" || path.startsWith("/api/") || wholeDay
 				? env.SEARCH_LIMITER
 				: undefined;
 		if (limiter && !(await limiter.limit({ key: visitor })).success) {
@@ -247,7 +269,9 @@ export default {
 		const forwarded = new Request(request);
 		forwarded.headers.set("x-forwarded-for", visitor);
 		forwarded.headers.set("x-forwarded-proto", url.protocol.replace(":", ""));
-		return eu(env.WEB, "web").fetch(forwarded);
+		// Fresh instance after the December credential rotation; the old "web"
+		// instance retires through its inactivity timeout. Keep this name stable.
+		return eu(env.WEB, "web-20261209").fetch(forwarded);
 	},
 
 	async scheduled(controller: ScheduledController, env: Env): Promise<void> {

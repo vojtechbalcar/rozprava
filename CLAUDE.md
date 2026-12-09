@@ -60,7 +60,9 @@ Why this stack: see [[stack-decision]] in `docs/`.
 - Dev: `uv run fastapi dev src/rozprava/main.py` (or `uv run uvicorn rozprava.main:app
   --host 127.0.0.1 --port 8000 --reload`). Routes so far: `/`, `/hledat`, `/poslanci`, `/poslanec/{id-or-slug}`, `/schuze`,
   `/schuze/{term}/{sitting}`, `/prepis/{term}/{sitting}/{page}`, `/projev/{catalog}`,
-  `/jak-to-funguje`, `/karta`, `/api/palette`, `/api/quote`, `/api/shrnuti`, `/health`. Directory/profiles/sittings accept `?obdobi=9|10`.
+  `/jak-to-funguje`, `/karta`, `/api/palette`, `/api/quote`, `/api/shrnuti`, `/health`. Directory/profiles/sittings accept `?obdobi=9|10`. The reader takes
+  `?zobrazeni=den` for the whole sitting day in one piece; search filters by sitting with
+  `schuze=10-34` or `schuze=10-5..12`.
   Quote links pin a speech version and paragraph selection; PNG export uses local fonts.
 
 The functional app and word forms were merged into `main` on 25 Nov. Working

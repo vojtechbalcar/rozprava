@@ -429,7 +429,7 @@ def search_page(request: Request, db: DB) -> Response:
     filters, errors = search.SearchFilters.parse(query_lists(request), known)
     vector, unavailable = query_vector(db, shared, filters.q)
     result = search.search(db, filters, errors, vector)
-    scope_terms = filters.terms or tuple(known)
+    scope_terms = filters.terms or tuple(sorted({s[0] for s in filters.sittings})) or tuple(known)
     scope = (
         f"v {scope_terms[0]}. volebním období"
         if len(scope_terms) == 1
@@ -455,6 +455,16 @@ def search_page(request: Request, db: DB) -> Response:
                 "label": "Tisk",
                 "value": f"{b[1]} ({b[0]}. obd.)",
                 "params": filters.toggled("bills", b),
+            }
+        )
+    for s in filters.sittings:
+        term, first, last = s
+        numbers = f"{first}." if first == last else f"{first}.–{last}."
+        active.append(
+            {
+                "label": "Schůze",
+                "value": f"{numbers} ({term}. obd.)",
+                "params": filters.toggled("sittings", s),
             }
         )
     if filters.date_from or filters.date_to:
@@ -518,7 +528,13 @@ def search_page(request: Request, db: DB) -> Response:
 @app.get("/prepis/{term}/{sitting}/{page}")
 def transcript_page(request: Request, term: int, sitting: int, page: int, db: DB) -> Response:
     revision = optional_int(request, "revize")
-    view = transcripts.reader(db, term, sitting, page, revision)
+    # ?zobrazeni=den reads the page's whole sitting day in one piece; a pinned
+    # historical version (revize) and a page outside any sitting day stay page by page.
+    view = None
+    if request.query_params.get("zobrazeni") == "den" and revision is None:
+        view = transcripts.day_reader(db, term, sitting, page)
+    if view is None:
+        view = transcripts.reader(db, term, sitting, page, revision)
     if view is None:
         raise not_found()
     back = safe_back(request.query_params.get("zpet"), lambda: link("search"))

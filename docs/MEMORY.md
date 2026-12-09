@@ -14,6 +14,7 @@
 - [[czech-word-forms]] — search finds every form of a word via the MorphoDiTa tagger (MorfFlex 2.1, CC BY-NC-SA); stemmer, simplemma and hunspell rejected; next phases and work split; rollout on the second Mac.
 - [[related-search]] — filler words and partial matches for longer queries; Voyage meaning search and cited Claude Haiku 5.5 summaries capped at $5/month (OpenAI, local bge-m3, keyword-only rejected); live since 26 Nov; per-query distance cutoff; adding API keys safely.
 - [[production-deployment]] — Cloudflare Containers + Neon + daily cron import chosen (Supabase, PlanetScale, Python Workers, GitHub Actions rejected); image, Worker and runbook.
+- [[demagog-feedback]] — Demagog.cz's search pain points; sitting-number filter and an optional whole-day transcript view added; Worker edge cache and app gzip rejected.
 - [[instagram-posters]] — three intro posters (Memphis, pixel art, rubberhose) by the canvas-design method; yellow only for matches, a 200-seat chamber, no parties or quotes; rejected fonts and how to re-render.
 
 ## Research

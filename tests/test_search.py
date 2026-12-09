@@ -68,6 +68,15 @@ def test_filters(db: Session):
     assert bill.total > 0
     assert {r["agenda"]["tisk"] for r in bill.results} == {285}
     assert run(db, tisk="9-285").total == 0  # the same number in another term
+    sitting = run(db, schuze="10-34")
+    assert sitting.total > 0 and {(r["term"], r["sitting"]) for r in sitting.results} == {(10, 34)}
+    assert run(db, schuze="9-34").total == 0  # sitting numbers restart in every term
+    span = run(db, schuze="10-1..34")
+    assert {r["sitting"] for r in span.results} == {1, 34}
+    assert span.total == sitting.total + run(db, schuze="10-1").total
+    assert run(db, schuze="10-34..1").total == span.total  # a reversed range is read in order
+    both = run(db, schuze=["10-34", "9-50"])
+    assert {(r["term"], r["sitting"]) for r in both.results} == {(10, 34), (9, 50)}
     day = run(db, od="2026-11-06", do="2026-11-06")
     assert {r["date"] for r in day.results} == {"2026-11-06"}
     assert run(db, od="2030-01-01").total == 0
@@ -134,6 +143,7 @@ def test_invalid_parameters_are_explained_in_czech():
             "obdobi": ["7"],
             "poslanec": ["Novák"],
             "tisk": ["285"],
+            "schuze": ["34"],
             "od": ["2026-02-30"],
             "razeni": ["nahodne"],
             "stranka": ["0"],
@@ -141,8 +151,11 @@ def test_invalid_parameters_are_explained_in_czech():
     )
     assert len(filters.q) == search.MAX_QUERY
     assert filters.terms == () and filters.people == () and filters.bills == ()
+    assert filters.sittings == ()
     assert filters.date_from is None and filters.sort == "relevance" and filters.page == 1
-    assert len(errors) == 7 and all(isinstance(e, str) for e in errors)
+    assert len(errors) == 8 and all(isinstance(e, str) for e in errors)
+    for value in ("7-5", "10-5..", "10-x", "10-5..12..14", "10-99999"):
+        assert SearchFilters.parse({"schuze": [value]})[0].sittings == (), value
     swapped, notes = SearchFilters.parse({"od": ["2026-03-01"], "do": ["2026-01-01"]})
     assert (swapped.date_from, swapped.date_to) == (dt.date(2026, 1, 1), dt.date(2026, 3, 1))
     assert notes
@@ -155,6 +168,14 @@ def test_numeric_filters_reject_non_ascii_and_oversized_input(value):
     )
     assert filters.terms == () and filters.people == () and filters.page == 1
     assert len(errors) == 3
+
+
+def test_sitting_filters_round_trip_through_the_url():
+    filters, errors = SearchFilters.parse({"schuze": ["10-12..5", "10-34", "10-34"]})
+    assert not errors
+    assert filters.sittings == ((10, 5, 12), (10, 34, 34))
+    assert filters.params()["schuze"] == ["10-5..12", "10-34"]
+    assert filters.toggled("sittings", (10, 34, 34))["schuze"] == ["10-5..12"]
 
 
 def test_highlight_terms_follow_the_query_syntax():
