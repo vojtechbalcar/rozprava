@@ -514,3 +514,159 @@ questions:
         grade: 0
         evidence: "Způsob dosažení imunity představuje očkování nebo prodělaná nemoc."
         note: A different bill (extraordinary school leave) in January 2022.
+
+  - id: q20
+    question: Proč ANO a SPD odmítaly korespondenční volbu pro Čechy v zahraničí?
+    kind: stance
+    filters: {obdobi: [9], klub: [ANO, SPD]}
+    keywords: korespondenční volba
+    judgments:
+      - speech: 9-088-0158-4
+        grade: 2
+        evidence: "tajnosti ve smyslu osvobození od jakéhokoliv nátlaku při volbě formou korespondenční"
+      - speech: 9-088-0086-2
+        grade: 2
+        evidence: "to největší úskalí vidím v požadavcích, které ústava a Listina základních práv a svobod klade na volby a samotné hlasování"
+      - speech: 9-107-0020-1
+        grade: 2
+        evidence: "může hypoteticky nastat situace, kdy by došlo k manipulaci a zneužití korespondenční volby"
+      - speech: 9-107-0006-10
+        grade: 1
+        evidence: "k vládnímu návrhu o zavedení korespondenčního hlasování pro držitele českého státního občanství žijící dlouhodobě nebo trvale v zahraničí"
+      - speech: 9-107-0077-2
+        grade: 0
+        evidence: "dovolte se ještě jednou obecně vyjádřit k institutu korespondenční volby"
+        note: The interior minister (STAN) defending postal voting; outside the club filter.
+      - speech: 9-107-0014-2
+        grade: 0
+        evidence: "Nejnověji od září znovuzavedením pokut za refinancování hypotéky"
+        note: Spoken in the postal-voting debate but about mortgages and the government's economic policy.
+
+  - id: q21
+    question: Co namítala SPD proti obranné smlouvě se Spojenými státy a jak ji hájila ministryně obrany?
+    kind: event
+    filters: {obdobi: [9]}
+    keywords: smlouva USA obrana
+    judgments:
+      - speech: 9-072-0004-2
+        grade: 2
+        evidence: "hnutí SPD říká jasné ne! pobytu cizích vojáků a cizím základnám v České republice"
+      - speech: 9-072-0015-10
+        grade: 2
+        evidence: "Zavádí zařízení a objekty s výlučným užíváním Armádou Spojených států amerických s omezeným přístupem českých orgánů, tato smlouva."
+      - speech: 9-070-0058-4
+        grade: 2
+        evidence: "po vzájemné dohodě a se souhlasem České republiky budou moci američtí vojáci působit"
+      - speech: 9-070-0055-4
+        grade: 1
+        evidence: "česko-americká dohoda o obranné spolupráci schválená vládou Petra Fialy je podepsána paní ministryní obrany Janou Černochovou"
+        note: Speaker is Radim Fiala (SPD); Petr Fiala is mentioned as head of government.
+      - speech: 9-070-0098-5
+        grade: 1
+        evidence: "taky se svým postojem k Dohodě mezi Českou republikou a Spojenými státy americkými o spolupráci v oblasti obrany"
+      - speech: 9-072-0008-1
+        grade: 0
+        evidence: "bude americká vlajka a že budou naše projevy doprovázet nějakým protestem"
+        note: About expected protests with flags in the chamber, not about the agreement.
+
+  - id: q22
+    question: Jaké argumenty zazněly pro a proti manželství pro páry stejného pohlaví?
+    kind: topic
+    filters: {obdobi: [9]}
+    keywords: manželství pro všechny
+    judgments:
+      - speech: 9-094-0039-2
+        grade: 2
+        evidence: "je manželství mezi mužem a ženou univerzální a neměnnou institucí, nebo je to instituce, která je tvárná a přizpůsobivá?"
+      - speech: 9-065-0209-10
+        grade: 2
+        evidence: "manželství je staré několik tisíc let"
+      - speech: 9-065-0195-6
+        grade: 2
+        evidence: "Žijeme v zemi, kde zatím nejsou rovná práva pro všechny občany a občanky, a je to čistě dané tím, jakou mají vrozenou sexuální orientaci."
+      - speech: 9-070-0118-8
+        grade: 1
+        evidence: "v souvislosti s manželství pro všechny, které v Kanadě bylo schváleno v roce 2003"
+      - speech: 9-065-0219-4
+        grade: 1
+        evidence: "Všichni pamatujeme celospolečenskou debatu ohledně registrovaného partnerství."
+      - speech: 9-092-0064-8
+        grade: 1
+        evidence: "A proto začnu od registrovaného partnerství, které bylo uzákoněno v roce 2006 jako společenství dvou osob stejného pohlaví."
+      - speech: 9-092-0058-6
+        grade: 1
+        evidence: "toto jsou slova Filipa Havlíčka"
+        note: Opens by reading the words of a young man who had died; the quoted words are not the speaker's.
+
+  - id: q23
+    question: Proč koalice v březnu 2024 svolala schůzi o bezpečnostních hrozbách a jak reagovala opozice?
+    kind: event
+    filters: {obdobi: [9], od: "2024-03-01", do: "2024-03-31"}
+    keywords: bezpečnostní hrozby Rusko
+    judgments:
+      - speech: 9-097-0091-1
+        grade: 2
+        evidence: "pokud nějaká vnější hrozba přichází, tak je to ze strany Ruské federace"
+      - speech: 9-097-0038-2
+        grade: 2
+        evidence: "normální člověk nechápe, proč byla svolána tahle schůze"
+      - speech: 9-097-0059-2
+        grade: 2
+        evidence: "jsme oficiálně jednoznačně odsoudili Rusko jakožto agresora v rámci celého konfliktu s Ukrajinou"
+      - speech: 9-097-0104-2
+        grade: 1
+        evidence: "mám tady některé výroky pana Kupky z ODS, ministra dopravy"
+        note: Quotes statements by minister Martin Kupka in order to dispute them.
+      - speech: 9-097-0068-2
+        grade: 1
+        evidence: "Pokud jsme přijali tezi, že Rusko bude chtít pokračovat dále po dobytí Ukrajiny"
+        note: Quotes General Andor Šándor; the words are not the speaker's own.
+
+  - id: q24
+    question: Proč se digitalizace stavebního řízení stala terčem kritiky?
+    kind: event
+    filters: {obdobi: [9]}
+    keywords: digitalizace stavebního řízení
+    judgments:
+      - speech: 9-137-0011-2
+        grade: 2
+        evidence: "digitalizace stavebního řízení, která měla být jednou z klíčových reforem této vlády, je totální fiasko"
+      - speech: 9-137-0001-2
+        grade: 2
+        evidence: "proč jsme svolali tuto mimořádnou schůzi k digitalizaci stavebního řízení a ke škodám z toho vyplývajících?"
+      - speech: 9-137-0005-2
+        grade: 2
+        evidence: "Mluvím o projektu digitalizace stavebního řízení, a především o naprostém fiasku"
+      - speech: 9-112-0026-3
+        grade: 1
+        evidence: "já jsem požádal na dnešní jednání o zařazení bodu k digitalizaci stavebního řízení"
+      - speech: 9-112-0051-10
+        grade: 1
+        evidence: "Za všechno může ANO, Klára Dostálová, možná i Andrej Babiš."
+        note: A sarcastic summary of the minister's press conference; not the speaker's own view.
+
+  - id: q25
+    question: Co Andrej Babiš říkal o inflaci za vlády Petra Fialy?
+    kind: person
+    filters: {obdobi: [9], poslanec: [6150]}
+    keywords: inflace
+    judgments:
+      - speech: 9-055-0281-6
+        grade: 2
+        evidence: "Máme třetí nejvyšší inflaci v Evropě - 19,1. Tato vláda inkasuje stovky miliard z inflace."
+      - speech: 9-067-0014-2
+        grade: 2
+        evidence: "A teď je ta druhá největší lež a to je inflace."
+        note: The same passage quotes Petr Fiala ("Babišova drahota!"); those words are Fiala's.
+      - speech: 9-119-0254-2
+        grade: 2
+        evidence: "No protože oni nejdřív způsobili tu inflaci."
+      - speech: 9-055-0353-2
+        grade: 1
+        evidence: "To, že vláda nevěděla, že bude inflace. No samozřejmě, že to věděla."
+      - speech: 9-071-0209-4
+        grade: 1
+        evidence: "nám oznámil, že inflace je 9,7 %"
+      - speech: 9-055-0164-2
+        grade: 1
+        evidence: "nejenom příjmy samozřejmě hlavně z inflace a z navyšování daní"
