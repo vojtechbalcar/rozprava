@@ -147,6 +147,10 @@ def test_home_directory_profiles_and_sittings_use_real_data(client: TestClient):
     assert 'href="/prepis/9/50/' in sessions.text
     sitting = client.get("/schuze/10/34")
     assert sitting.status_code == 200 and '<details class="session" open>' in sitting.text
+    assert 'href="/hledat?schuze=10-34"' in sitting.text
+    search = client.get("/hledat", params={"schuze": ["10-34", "10-1..2"]})
+    assert "Schůze: 34. (10. obd.)" in visible(search.text)
+    assert "Schůze: 1.–2. (10. obd.)" in visible(search.text)
     assert "neúplnými přepisy" in visible(sitting.text)
 
 

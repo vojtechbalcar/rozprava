@@ -721,7 +721,7 @@ button.chip:hover { background: var(--paper-2); }
 .filter-pop input[type=checkbox], .card-highlight input { accent-color: var(--ink); width: 16px; height: 16px; }
 .filter-pop__dates { display: grid; gap: 16px; }
 .filter-pop__dates label { display: grid; gap: 4px; font: var(--t-meta); }
-.filter-pop__dates input { min-height: 40px; padding: 8px; border: 1px solid var(--ink); background: var(--paper); }
+.filter-pop__dates input, .filter-pop__dates select { min-height: 40px; padding: 8px; border: 1px solid var(--ink); background: var(--paper); }
 .facet__row[aria-current] { font-weight: 600; }
 .facet__row[aria-current]::after { height: 4px; }
 .sample-note { margin-top: 12px; }

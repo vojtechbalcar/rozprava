@@ -61,6 +61,8 @@ class SearchFilters:
     people: tuple[int, ...] = ()  # poslanec (person ids)
     clubs: tuple[str, ...] = ()  # klub (party keys, see parties.py)
     bills: tuple[tuple[int, int], ...] = ()  # tisk "10-285": (term, number)
+    # schuze "10-34" or "10-5..12": (term, first, last); sitting numbers restart each term
+    sittings: tuple[tuple[int, int, int], ...] = ()
     date_from: dt.date | None = None  # od
     date_to: dt.date | None = None  # do
     sort: str = "relevance"  # razeni
@@ -108,6 +110,17 @@ class SearchFilters:
                 bills.append((int(match.group(1)), int(match.group(2))))
             else:
                 errors.append(f"Tisk „{value}“ má být ve tvaru období-číslo, např. 10-285.")
+        sittings = []
+        for value in values("schuze"):
+            match = re.fullmatch(r"(\d{1,2})-(\d{1,4})(?:\.\.(\d{1,4}))?", value)
+            if match and int(match.group(1)) in known_terms:
+                first, last = int(match.group(2)), int(match.group(3) or match.group(2))
+                sittings.append((int(match.group(1)), min(first, last), max(first, last)))
+            else:
+                errors.append(
+                    f"Schůze „{value}“ má být ve tvaru období-číslo nebo období-od..do, "
+                    "např. 10-5 nebo 10-5..12."
+                )
 
         def day(key: str, label: str) -> dt.date | None:
             value = one(key)
@@ -139,6 +152,7 @@ class SearchFilters:
                 people=tuple(dict.fromkeys(people)),
                 clubs=tuple(dict.fromkeys(clubs)),
                 bills=tuple(dict.fromkeys(bills)),
+                sittings=tuple(dict.fromkeys(sittings)),
                 date_from=date_from,
                 date_to=date_to,
                 sort=sort,
@@ -161,6 +175,8 @@ class SearchFilters:
             params["klub"] = list(data.clubs)
         if data.bills:
             params["tisk"] = [f"{t}-{n}" for t, n in data.bills]
+        if data.sittings:
+            params["schuze"] = [sitting_value(s) for s in data.sittings]
         if data.date_from:
             params["od"] = data.date_from.isoformat()
         if data.date_to:
@@ -175,6 +191,12 @@ class SearchFilters:
         current = getattr(self, key)
         new = tuple(v for v in current if v != value) if value in current else (*current, value)
         return self.params(**{key: new})
+
+
+def sitting_value(sitting: tuple[int, int, int]) -> str:
+    """The URL form of a sitting filter: "10-34" or "10-5..12"."""
+    term, first, last = sitting
+    return f"{term}-{first}" if first == last else f"{term}-{first}..{last}"
 
 
 @dataclass(frozen=True)
@@ -477,6 +499,25 @@ def conditions(
                 select(models.AgendaItem.id)
                 .join(models.Bill, models.Bill.id == models.AgendaItem.bill_id)
                 .where(bill_match)
+            )
+        )
+    if filters.sittings:
+        speech = models.Speech
+        where.append(
+            SR.speech_id.in_(
+                select(speech.id).where(
+                    or_(
+                        *(
+                            and_(
+                                speech.term_id == terms[t].id,
+                                speech.sitting_number.between(first, last),
+                            )
+                            for t, first, last in filters.sittings
+                            if t in terms
+                        ),
+                        false(),
+                    )
+                )
             )
         )
     if filters.date_from:

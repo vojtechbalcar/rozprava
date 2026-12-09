@@ -27,7 +27,7 @@
           {{ ui.icon('chevron') }}
         </summary>
         <div class="session__body">
-          <p class="label">Jednací dny</p>{% if live %}<p class="meta"><a href="{{ link('sitting', term=s.term, sitting=s.number) }}">Odkaz na {{ s.number }}. schůzi</a>{% if s.pending %} · {{ s.pending }} dnů s neúplnými přepisy{% endif %}</p>{% endif %}
+          <p class="label">Jednací dny</p>{% if live %}<p class="meta"><a href="{{ link('sitting', term=s.term, sitting=s.number) }}">Odkaz na {{ s.number }}. schůzi</a> · <a href="{{ link('search', schuze=s.term ~ '-' ~ s.number) }}">Hledat v&nbsp;této schůzi</a>{% if s.pending %} · {{ s.pending }} dnů s neúplnými přepisy{% endif %}</p>{% endif %}
           <ul class="session__strip">
             {% for d in s.day_levels %}
             <li>{% if not live or d.page %}<a href="{{ link('transcript', term=s.term if live else None, sitting=s.number, page=d.page if live else None) }}" data-tip="{{ d.date|cz_date_long(weekday=True) }} · {{ d.speeches|count('projev', 'projevy', 'projevů') }}{% if live and d.imported_pages < d.pages %} · neúplný přepis{% endif %}">{{ ui.dot_strip([d], label=d.date|cz_date) }}<span class="meta">{{ d.date|cz_date }}</span></a>{% else %}<span class="meta">{{ d.date|cz_date }} · přepis čeká na načtení</span>{% endif %}</li>
