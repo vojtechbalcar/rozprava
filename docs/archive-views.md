@@ -70,3 +70,14 @@ terms' voting import had completed at 09:19 CET. Web requests never fetch PSP.
 Next is step 7: server palette queries and revision-pinned quotation export.
 The live home/methodology now describe keyword/phrase search and manual imports;
 there are no AI summaries or automatic nightly updates in this version.
+
+## Sittings list: transcript button (9 December 2026)
+
+The user found the expanded card's links impractical: "Odkaz na N. schůzi" only
+reopened the same card on `/schuze/{term}/{sitting}`. Each row now has a visible
+"Přepis →" button, opening the first page of the sitting's first read day. It lies
+beside the `<summary>` over a reserved grid slot rather than inside it, because a link
+inside the toggle would nest two controls. The "Hledat v této schůzi" link went too;
+search by sitting stays in the "Schůze" chip ([[demagog-feedback]]). The expanded
+part should earn its place with a short summary of what was discussed (proposal
+pending).

@@ -25,7 +25,7 @@ shapes both Rozprava and the StenoBench test set.
 | Limit by term | `obdobi` filter and chip | unchanged |
 | Limit by date range | `od`/`do`, chip and histogram | unchanged |
 | Short preview | ~280-character excerpt around the first match, forms highlighted | unchanged |
-| Limit by sitting number | missing | `schuze=10-34` or a range `schuze=10-5..12`, "Schůze" chip, "Hledat v této schůzi" on the sitting page |
+| Limit by sitting number | missing | `schuze=10-34` or a range `schuze=10-5..12`, "Schůze" chip |
 | All terms at once | every loaded term by default, but only the 9th and 10th are loaded | unchanged; older terms later |
 | Whole transcript in one piece | page reader only | optional "Celý den" toggle (`?zobrazeni=den`) |
 
