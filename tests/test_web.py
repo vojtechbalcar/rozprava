@@ -181,7 +181,13 @@ def test_home_directory_profiles_and_sittings_use_real_data(client: TestClient):
     assert 'href="/prepis/9/50/' in sessions.text
     sitting = client.get("/schuze/10/34")
     assert sitting.status_code == 200 and '<details class="session" open>' in sitting.text
-    assert 'href="/hledat?schuze=10-34"' in sitting.text
+    # Each sitting opens its transcript from a button beside the summary, not inside it.
+    button = re.search(
+        r'<a class="btn btn--secondary session__open" href="/prepis/10/34/(\d+)"', sitting.text
+    )
+    assert button and "</summary>" in sitting.text.split(button.group(0))[0]
+    assert client.get(f"/prepis/10/34/{button.group(1)}").status_code == 200
+    assert "Odkaz na 34. schůzi" not in visible(sitting.text)
     search = client.get("/hledat", params={"schuze": ["10-34", "10-1..2"]})
     assert "Schůze: 34. (10. obd.)" in visible(search.text)
     assert "Schůze: 1.–2. (10. obd.)" in visible(search.text)

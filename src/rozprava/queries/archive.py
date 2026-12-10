@@ -265,6 +265,10 @@ def sittings(session: Session, term: common.TermInfo) -> list[dict]:
                 "from": first_day.isoformat() if first_day else None,
                 "to": last_day.isoformat() if last_day else None,
                 "days": len(sitting_days),
+                # Where the sitting's transcript opens: the first page of its first read day.
+                "first_page": next(
+                    (d["page"] for d in day_views if d["page"] and d["imported_pages"]), None
+                ),
                 "speeches": sum(counts),
                 "pending": sum(
                     1 for d in day_views if not d["pages"] or d["imported_pages"] < d["pages"]

@@ -497,7 +497,10 @@ button.chip:hover { background: var(--paper-2); }
 .strip .ac--none { opacity: 0.4; }
 
 /* ---------- sessions (§11.6) ---------- */
-.sessions__cols, .session summary { display: grid; grid-template-columns: 72px 220px minmax(0, 1fr) 56px 80px 24px; column-gap: 16px; align-items: baseline; }
+.sessions__cols, .session summary { display: grid; grid-template-columns: 72px 220px minmax(0, 1fr) 56px 80px 104px 24px; column-gap: 16px; align-items: baseline; }
+/* The transcript button lies over the summary's reserved slot, outside the toggle */
+.sessions > li { position: relative; }
+.session__open { position: absolute; top: 12px; right: 40px; width: 104px; height: 36px; padding: 0 12px; }
 .sessions__cols { padding-bottom: 8px; border-bottom: 1px solid var(--rule-strong); }
 .session summary { list-style: none; cursor: pointer; padding-block: 16px; border-bottom: 1px solid var(--rule); }
 .session summary::-webkit-details-marker { display: none; }
@@ -672,7 +675,9 @@ button.chip:hover { background: var(--paper-2); }
   .mp-table__strip, .mp-table td:nth-child(3), .mp-table th:nth-child(3) { display: none; }
   .sessions__cols { display: none; }
   .session summary { grid-template-columns: 56px minmax(0, 1fr) 24px; row-gap: 6px; }
-  .session__dates { grid-column: 2; grid-row: 1; }
+  .session__dates { grid-column: 2; grid-row: 1; padding-right: 112px; }
+  .session__slot { display: none; }
+  .session__open { top: 8px; height: 40px; }
   .session__top { grid-column: 2; }
   .session__days, .session__speeches { display: none; }
   .session summary .icon { grid-column: 3; grid-row: 1; }
